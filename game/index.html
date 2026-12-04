@@ -74,7 +74,7 @@
     <div id="tally">Saved <b id="saved">0</b> &nbsp;·&nbsp; Wrecked <b id="wrecked">0</b></div>
   </div>
   <div id="tr"><div class="lbl">supplies</div><div id="supplies">5</div></div>
-  <div id="help">Mouse — aim the beam<br>Wheel — zoom &nbsp;·&nbsp; Right-drag, Q E — turn<br>1 2 3 — build &nbsp;·&nbsp; U — upgrade<br>X — demolish &nbsp;·&nbsp; R — repair<br>Esc — cancel &nbsp;·&nbsp; Space — pause</div>
+  <div id="help">Mouse — aim the beam<br>Q E — turn the view<br>1 2 3 — build &nbsp;·&nbsp; U — upgrade<br>X — demolish &nbsp;·&nbsp; R — repair<br>Esc — cancel &nbsp;·&nbsp; Space — pause</div>
   <div id="build"></div>
   <div id="hint"></div>
   <div id="floaters"></div>
@@ -911,7 +911,7 @@ addEventListener('pointerdown', e => {
   Sound.start(); if (Sound.ctx?.state === 'suspended') Sound.ctx.resume();
   if (G.state === 'title') return start();
   if (G.state !== 'play' || G.paused) return;
-  if (e.button === 2) { drag = { x: e.clientX, y: e.clientY, moved: false }; return; }
+  if (e.button === 2) { G.selected = null; return; }
   if (G.selected === 'upgrade') { if (G.hoverPad?.kind && G.hoverPad.level < 2 && upgrade(G.hoverPad)) G.selected = null; return; }
   if (G.selected === 'demolish') { if (G.hoverPad?.kind) { demolish(G.hoverPad); G.selected = null; } return; }
   if (G.selected && G.hoverPad && !G.hoverPad.kind) {
@@ -922,8 +922,8 @@ addEventListener('pointerdown', e => {
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (e.key === 'Escape') G.selected = null;
-  else if (e.key === 'q' || e.key === 'Q') PLAY.taz -= 30 * D2R;
-  else if (e.key === 'e' || e.key === 'E') PLAY.taz += 30 * D2R;
+  else if (e.key === 'q' || e.key === 'Q') PLAY.taz -= 90 * D2R;
+  else if (e.key === 'e' || e.key === 'E') PLAY.taz += 90 * D2R;
   else if (e.key === ' ') { if (G.state === 'play') { G.paused = !G.paused; $('paused').classList.toggle('hide', !G.paused); } e.preventDefault(); }
   else if (e.key === 'r' || e.key === 'R') repair();
   else if (e.key === 'x' || e.key === 'X') select('demolish');
@@ -953,18 +953,8 @@ function end(won) {
 // Camera: a slow, breathing three-quarter view (look-and-feel.md)
 // =====================================================================
 const camN = makeNoise3(5);
-// the player can turn, tilt and zoom the view; it eases to where they put it
-const PLAY = { target: new THREE.Vector3(0, 0, 5), az: 35 * D2R, el: 38 * D2R, dist: 142, taz: 35 * D2R, tel: 38 * D2R, tdist: 142 };
-const CAM_LIMITS = { el: [22 * D2R, 62 * D2R], dist: [62, 175] };
-let drag = null;
-addEventListener('pointermove', e => {
-  if (!drag) return;
-  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
-  if (Math.abs(dx) + Math.abs(dy) > 0) drag.moved = drag.moved || Math.abs(dx) + Math.abs(dy) > 2;
-  PLAY.taz -= dx * .006; PLAY.tel = clamp(PLAY.tel + dy * .004, ...CAM_LIMITS.el);
-});
-addEventListener('pointerup', e => { if (e.button === 2 && drag) { if (!drag.moved) G.selected = null; drag = null; } });
-addEventListener('wheel', e => { if (G.state !== 'title') PLAY.tdist = clamp(PLAY.tdist * Math.exp(e.deltaY * .0012), ...CAM_LIMITS.dist); }, { passive: true });
+// Q and E turn the view round the island in 90° steps; it eases round rather than jumping
+const PLAY = { target: new THREE.Vector3(0, 0, 5), az: 35 * D2R, el: 38 * D2R, dist: 142, taz: 35 * D2R };
 const SHOTS = {
   beam: { pos: new THREE.Vector3(-26, 11, 38), target: new THREE.Vector3(8, 8, -6) },
   harbour: { pos: new THREE.Vector3(26, 15, 46), target: new THREE.Vector3(0, 3, 11) },
@@ -979,11 +969,8 @@ function updateCamera(dt) {
   if (SHOT && SHOTS[SHOT]) { pos = SHOTS[SHOT].pos.clone(); target = SHOTS[SHOT].target.clone(); }
   else {
     const drift = SHOT === 'wide' ? 0 : 1;
-    const k = 1 - Math.exp(-dt * 6);
-    PLAY.az = lerp(PLAY.az, PLAY.taz, k); PLAY.el = lerp(PLAY.el, PLAY.tel, k); PLAY.dist = lerp(PLAY.dist, PLAY.tdist, k);
-    // closer in, the view looks higher, so the lighthouse stays in frame
-    const close = smooth(142, 62, PLAY.dist);
-    PLAY.target.set(0, 7 * close, 5 - 4 * close);
+    const k = 1 - Math.exp(-dt * 4);
+    PLAY.az = lerp(PLAY.az, PLAY.taz, k);
     const play = orbitPos(PLAY.target, PLAY.az + Math.sin(t * .045) * 6 * D2R * drift, PLAY.el + Math.sin(t * .031) * 1.5 * D2R * drift, PLAY.dist + Math.sin(t * .07) * 3 * drift);
     const tt = new THREE.Vector3(0, 9, -1), title = orbitPos(tt, t * .05 + 2.2, 7 * D2R + Math.sin(t * .2) * .01, 50);
     const u = G.state === 'title' ? 0 : AUTOPLAY ? 1 : smooth(0, 3.2, G.intro);
@@ -1086,7 +1073,6 @@ else {
   if (AUTOPLAY) { G.state = 'title'; start(); $('title').classList.add('hide'); }
   for (const i of (Q.get('up') || '').split(',').filter(Boolean)) { const p = PADS[Number(i)]; if (p?.kind) upgradeOn(p); }
   if (Q.has('raze')) { const p = PADS[Number(Q.get('raze'))]; if (p?.kind) demolish(p); }
-  if (Q.has('zoom')) PLAY.dist = PLAY.tdist = clamp(Number(Q.get('zoom')), ...CAM_LIMITS.dist);
   if (Q.has('turn')) PLAY.az = PLAY.taz = Number(Q.get('turn')) * D2R;
   if (Q.has('skip')) for (let i = 0, n = Number(Q.get('skip')) * 30; i < n; i++) {
     G.real += 1 / 30; U.uTime.value += 1 / 30; beam.angle = -1.75 + Math.sin(G.real * .35) * 1.3; simulate(1 / 30);
