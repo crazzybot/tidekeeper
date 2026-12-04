@@ -28,8 +28,18 @@ colours, deep shadows, one strong light source.
   the sea, with the beam sweeping by itself. When the game starts, the
   camera rises and pulls back into the play view over 3 seconds.
 - A wreck shakes the camera briefly; thunder shakes it less.
-- The player can't orbit or zoom. A fixed framing keeps the mouse-to-sea
-  mapping stable for aiming, and lets every shot be composed.
+- The player can orbit and zoom. The mouse wheel zooms between 62 and
+  175 units from the island (the starting view is 142). Dragging with the
+  right button turns the view, and tilts it between 22° and 62° above the
+  sea; Q and E turn it by 30°. A right click without a drag still cancels
+  building. The camera eases to where it's put rather than jumping, and
+  the drift goes on on top, so it keeps its hand-held feel. Closer in, the
+  view looks higher, up to the lighthouse's mid-height, so the tower and
+  beam stay in frame. Aiming isn't affected: the beam follows the point on
+  the sea under the cursor from any view. The low views are where the
+  beam in the rain looks best, which is the reason to allow them.
+- For screenshots, `?zoom=<distance>` and `?turn=<degrees>` set the view
+  directly.
 
 ## The sea
 
