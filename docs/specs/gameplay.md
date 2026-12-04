@@ -92,8 +92,10 @@ ships. A wreck damages the harbour. Keep the harbour standing until dawn.
 ## Building
 
 The island has **8 pads**: 3 on its shore, 5 on rock outcrops among the
-reefs. Each pad takes one structure. Structures can't be removed or
-moved: a choice made in the storm stays made.
+reefs. Each pad takes one structure. A structure can be **demolished**
+for half its cost back, rounded down (beacon 2, buoy 1, breakwater 2),
+which frees the pad. A wrong choice can be corrected mid-night, but it
+costs: half a structure is lost each time.
 
 | Structure  | Cost | Effect                                                                                                                   |
 |------------|------|--------------------------------------------------------------------------------------------------------------------------|
@@ -116,6 +118,9 @@ moved: a choice made in the storm stays made.
   cursor shows the structure's range. **Click** a pad to build there.
   **Esc** or a right click cancels.
 - **R** repairs the harbour.
+- **X**, or the Demolish card, picks demolishing: the built pads light up
+  red, and a **click** on one takes its structure down. **Esc** or a
+  right click cancels.
 - **Space** pauses.
 - The title screen starts the game on a click, which also starts the
   sound (browsers only play audio after a gesture).
@@ -131,6 +136,8 @@ For screenshots and testing, the game reads its URL query:
 - `?beam=<degrees>` holds the beam at one bearing (0 is east, 90 south).
 - `?skip=<seconds>` fast-forwards the night, with the beam sweeping.
 - `?flash` brings the first lightning forward to 3 seconds in.
+- `?raze=<pad>` demolishes the structure on a pad at the start (with
+  `?demo`, pads 3, 4 and 5 are built).
 - `?selftest` renders nothing and prints the navigation test: ships that
   are always lit, always dark, or under a turning beam, and four whole
   nights with a greedy keeper aiming the beam. The balance numbers in

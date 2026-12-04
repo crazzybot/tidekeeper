@@ -815,6 +815,22 @@ repairCard.className = 'card';
 repairCard.innerHTML = `<div class="top"><span class="name">Repair</span><span class="key">R</span></div><div class="desc">+${CFG.repairAmount} to the harbour</div><div class="cost">${CFG.repairCost} supplies</div>`;
 repairCard.addEventListener('pointerdown', e => { e.stopPropagation(); repair(); });
 buildEl.appendChild(repairCard);
+const demolishCard = document.createElement('div');
+demolishCard.className = 'card';
+demolishCard.innerHTML = `<div class="top"><span class="name">Demolish</span><span class="key">X</span></div><div class="desc">clears a pad</div><div class="cost">half the cost back</div>`;
+demolishCard.addEventListener('pointerdown', e => { e.stopPropagation(); select('demolish'); });
+buildEl.appendChild(demolishCard);
+// takes a structure down and gives back half its cost, rounded down (gameplay.md)
+function demolish(pad) {
+  const kind = pad.kind, back = Math.floor(KINDS[kind].cost / 2);
+  pad.group.remove(pad.obj); pad.obj.traverse(o => { if (o.isLight) o.dispose?.(); });
+  pad.kind = pad.obj = pad.fx = null;
+  if (kind === 'beacon') U.uBeacons.value[pad.i].set(0, 0, 0, 0);
+  if (kind === 'breakwater') { calmZones.splice(calmZones.findIndex(c => c.x === pad.x && c.z === pad.z), 1); U.uCalm.value[pad.i].set(0, 0, 0, 0); }
+  if (kind === 'buoy') for (const r of REEFS) r.buoyed = PADS.some(p => p.kind === 'buoy' && Math.hypot(r.x - p.x, r.z - p.z) < KINDS.buoy.range + r.r);
+  G.supplies += back; Sound.crash();
+  float(pad, `+${back} supplies`, '#f2c879');
+}
 function nope(el) { if (!el) return; el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); }
 function select(kind) {
   if (G.state !== 'play') return;
@@ -835,6 +851,8 @@ function updateHud() {
   $('saved').textContent = G.saved; $('wrecked').textContent = G.wrecked; $('supplies').textContent = G.supplies;
   for (const [k, v] of Object.entries(KINDS)) { v.el.classList.toggle('poor', G.supplies < v.cost); v.el.classList.toggle('sel', G.selected === k); }
   repairCard.classList.toggle('poor', G.supplies < CFG.repairCost || G.integrity >= CFG.integrity);
+  demolishCard.classList.toggle('sel', G.selected === 'demolish');
+  demolishCard.classList.toggle('poor', !PADS.some(p => p.kind));
 }
 
 // input
@@ -847,6 +865,7 @@ addEventListener('pointerdown', e => {
   if (G.state === 'title') return start();
   if (G.state !== 'play' || G.paused) return;
   if (e.button === 2) { drag = { x: e.clientX, y: e.clientY, moved: false }; return; }
+  if (G.selected === 'demolish') { if (G.hoverPad?.kind) { demolish(G.hoverPad); G.selected = null; } return; }
   if (G.selected && G.hoverPad && !G.hoverPad.kind) {
     const k = G.selected; G.supplies -= KINDS[k].cost; buildOn(G.hoverPad, k); Sound.bell();
     float(G.hoverPad, KINDS[k].name, '#f2c879'); G.selected = null;
@@ -859,6 +878,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'e' || e.key === 'E') PLAY.taz += 30 * D2R;
   else if (e.key === ' ') { if (G.state === 'play') { G.paused = !G.paused; $('paused').classList.toggle('hide', !G.paused); } e.preventDefault(); }
   else if (e.key === 'r' || e.key === 'R') repair();
+  else if (e.key === 'x' || e.key === 'X') select('demolish');
   else for (const [k, v] of Object.entries(KINDS)) if (e.key === v.key) select(k);
 });
 $('again').addEventListener('click', () => { location.search = '?play'; });
@@ -1015,6 +1035,7 @@ function selftest() {
 if (SELFTEST) { selftest(); }
 else {
   if (AUTOPLAY) { G.state = 'title'; start(); $('title').classList.add('hide'); }
+  if (Q.has('raze')) { const p = PADS[Number(Q.get('raze'))]; if (p?.kind) demolish(p); }
   if (Q.has('zoom')) PLAY.dist = PLAY.tdist = clamp(Number(Q.get('zoom')), ...CAM_LIMITS.dist);
   if (Q.has('turn')) PLAY.az = PLAY.taz = Number(Q.get('turn')) * D2R;
   if (Q.has('skip')) for (let i = 0, n = Number(Q.get('skip')) * 30; i < n; i++) {
@@ -1053,11 +1074,17 @@ else {
     G.hoverPad = null;
     if (G.state === 'play' && haveMouse && pickSea()) for (const p of PADS) if (Math.hypot(seaPoint.x - p.x, seaPoint.z - p.z) < 4.5) G.hoverPad = p;
     const pulse = .5 + .5 * Math.sin(G.real * 4);
-    for (const p of PADS) if (!p.kind) p.ring.material.opacity = G.selected ? .35 + .5 * pulse + (p === G.hoverPad ? .5 : 0) : .12;
-    const showPad = G.selected && G.hoverPad && !G.hoverPad.kind ? G.hoverPad : null;
+    const razing = G.selected === 'demolish';
+    for (const p of PADS) {
+      // building lights the free pads gold; demolishing lights the built ones red
+      const lit = razing ? !!p.kind : !p.kind && !!G.selected;
+      p.ring.material.color.set(razing ? 0xe0604f : 0xf2c879);
+      p.ring.material.opacity = lit ? .35 + .5 * pulse + (p === G.hoverPad ? .5 : 0) : (p.kind ? 0 : .12);
+    }
+    const showPad = G.selected && KINDS[G.selected] && G.hoverPad && !G.hoverPad.kind ? G.hoverPad : null;
     rangeRing.visible = !!showPad;
     if (showPad) { rangeRing.position.set(showPad.x, .4, showPad.z); rangeRing.scale.setScalar(KINDS[G.selected].range); }
-    document.body.style.cursor = showPad ? 'pointer' : 'default';
+    document.body.style.cursor = showPad || (razing && G.hoverPad?.kind) ? 'pointer' : 'default';
 
     if (playing || G.state === 'won' || G.state === 'lost') simulate(playing ? dt : (G.state === 'won' ? dt : 0));
 
