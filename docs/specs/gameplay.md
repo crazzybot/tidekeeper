@@ -110,6 +110,27 @@ costs: half a structure is lost each time.
   sector the beam can't hold, a buoy makes a reef cluster safe even in the
   dark, and a breakwater is a safety net where reefs are thickest.
 
+### Upgrades
+
+Each structure can be upgraded **once**, for its cost again. An upgrade
+adds a new effect rather than more range, so it's a different tool from
+a second structure, not just a bigger one:
+
+| Upgrade                         | Cost | New effect                                                                                       |
+|---------------------------------|------|--------------------------------------------------------------------------------------------------|
+| Beacon → **Watchfire**          | 4    | A ship that passes through its light keeps its sight for **12 seconds** after, instead of 4: the fire guides it on through the next reefs. |
+| Buoy → **Bell buoy**            | 2    | Ships within its 14 units sail at **half speed**, blind or not, which gives the beam time to reach them. |
+| Breakwater → **Lifeboat station** | 5  | A wreck within **24 units** costs the harbour **10** instead of 20: the crew is brought in.       |
+
+- Each upgrade answers what its structure can't: a beacon only helps
+  inside its light, a buoy only for its own reefs, and a breakwater only
+  inside its calm.
+- Demolishing an upgraded structure gives back half of everything spent
+  on it (beacon 4, buoy 2, breakwater 5).
+- Upgrades came from the review: asked whether structures should level
+  up, the choice was an upgrade with a new effect over one that only
+  widens the range.
+
 ## Controls
 
 - **Mouse** aims the beam.
@@ -118,6 +139,9 @@ costs: half a structure is lost each time.
   cursor shows the structure's range. **Click** a pad to build there.
   **Esc** or a right click cancels.
 - **R** repairs the harbour.
+- **U**, or the Upgrade card, picks upgrading: the structures not yet
+  upgraded light up, the one under the cursor shows the range of its new
+  effect, and a **click** upgrades it.
 - **X**, or the Demolish card, picks demolishing: the built pads light up
   red, and a **click** on one takes its structure down. **Esc** or a
   right click cancels.
@@ -138,6 +162,7 @@ For screenshots and testing, the game reads its URL query:
 - `?flash` brings the first lightning forward to 3 seconds in.
 - `?raze=<pad>` demolishes the structure on a pad at the start (with
   `?demo`, pads 3, 4 and 5 are built).
+- `?up=<pad>,<pad>…` upgrades the structures on those pads at the start.
 - `?selftest` renders nothing and prints the navigation test: ships that
   are always lit, always dark, or under a turning beam, and four whole
   nights with a greedy keeper aiming the beam. The balance numbers in

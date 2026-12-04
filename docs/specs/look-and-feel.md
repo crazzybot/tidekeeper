@@ -96,6 +96,12 @@ colours, deep shadows, one strong light source.
 - A beacon is a stone pillar with a fire on top; a buoy is a red-and-white
   float with a blinking green light; a breakwater is an arc of heavy
   concrete blocks.
+- An upgraded structure gets a gold ring round its pad, and shows its new
+  effect: the watchfire has a wider crown and a taller, brighter fire; the
+  bell buoy carries a bronze bell on a frame; the lifeboat station has a
+  red-and-white lifeboat on its platform and a red flag. Six cards now
+  share the build bar (build ×3, upgrade, repair, demolish), so cards are
+  narrower and their lines shorter.
 - Pads are flat stone platforms with a faint ring, which glows when a
   structure is picked to build.
 

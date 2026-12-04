@@ -25,8 +25,8 @@
   #tr { position: absolute; right: 34px; top: 26px; text-align: right; }
   #supplies { font-size: 40px; line-height: 1; margin-top: 2px; transition: color .4s; }
   #supplies.up { color: var(--gold); }
-  #build { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; gap: 14px; pointer-events: auto; }
-  .card { width: 150px; padding: 10px 14px 11px; border: 1px solid rgba(239,230,212,.22); background: rgba(4,8,11,.55);
+  #build { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; gap: 10px; pointer-events: auto; }
+  .card { width: 140px; padding: 9px 12px 10px; border: 1px solid rgba(239,230,212,.22); background: rgba(4,8,11,.55);
           backdrop-filter: blur(4px); cursor: pointer; transition: border-color .2s, opacity .3s, background .2s; }
   .card:hover { border-color: rgba(239,230,212,.5); }
   .card.sel { border-color: var(--gold); background: rgba(242,200,121,.12); }
@@ -34,11 +34,11 @@
   .card.no { animation: no .35s; }
   @keyframes no { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
   .card .top { display: flex; justify-content: space-between; align-items: baseline; }
-  .card .name { font-size: 21px; }
+  .card .name { font-size: 20px; }
   .card .key { font-size: 13px; color: var(--dim); border: 1px solid rgba(239,230,212,.3); padding: 0 5px; }
   .card .desc { font-size: 14px; color: var(--dim); font-style: italic; line-height: 1.2; margin-top: 3px; }
   .card .cost { font-size: 15px; color: var(--gold); margin-top: 4px; }
-  #help { position: absolute; left: 34px; bottom: 30px; font-size: 14px; color: var(--dim); font-style: italic; line-height: 1.5; }
+  #help { position: absolute; left: 34px; bottom: 30px; max-width: 300px; font-size: 14px; color: var(--dim); font-style: italic; line-height: 1.5; }
   #hint { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font-size: 28px; font-style: italic;
           text-shadow: 0 0 20px #000; opacity: 0; transition: opacity 1.5s; text-align: center; }
   #floaters div { position: absolute; transform: translate(-50%, -100%); font-size: 19px; white-space: nowrap;
@@ -74,7 +74,7 @@
     <div id="tally">Saved <b id="saved">0</b> &nbsp;·&nbsp; Wrecked <b id="wrecked">0</b></div>
   </div>
   <div id="tr"><div class="lbl">supplies</div><div id="supplies">5</div></div>
-  <div id="help">Mouse — aim the beam &nbsp;·&nbsp; Wheel — zoom &nbsp;·&nbsp; Right-drag or Q E — turn<br>1 2 3 — build &nbsp;·&nbsp; Esc — cancel &nbsp;·&nbsp; Space — pause</div>
+  <div id="help">Mouse — aim the beam<br>Wheel — zoom &nbsp;·&nbsp; Right-drag, Q E — turn<br>1 2 3 — build &nbsp;·&nbsp; U — upgrade<br>X — demolish &nbsp;·&nbsp; R — repair<br>Esc — cancel &nbsp;·&nbsp; Space — pause</div>
   <div id="build"></div>
   <div id="hint"></div>
   <div id="floaters"></div>
@@ -108,9 +108,15 @@ const CFG = {
   integrity: 100, wreckDamage: 20, repairCost: 4, repairAmount: 20, perShip: 2, startSupplies: 5,
 };
 const KINDS = {
-  beacon:     { key: '1', name: 'Beacon',     cost: 4, range: 13, desc: 'lights the sea around it' },
-  buoy:       { key: '2', name: 'Buoy',       cost: 2, range: 14, desc: 'marks the reefs near it' },
-  breakwater: { key: '3', name: 'Breakwater', cost: 5, range: 12, desc: 'calms the sea; no wrecks' },
+  beacon:     { key: '1', name: 'Beacon',     cost: 4, range: 13, desc: 'lights the sea' },
+  buoy:       { key: '2', name: 'Buoy',       cost: 2, range: 14, desc: 'marks the reefs' },
+  breakwater: { key: '3', name: 'Breakwater', cost: 5, range: 12, desc: 'calms the sea' },
+};
+// one upgrade per structure, for its cost again, each adding a new effect (gameplay.md)
+const UPGRADES = {
+  beacon:     { name: 'Watchfire',        hold: 12 },   // guided ships keep their sight this long after leaving the light
+  buoy:       { name: 'Bell buoy',        slow: .5 },   // ships in range sail at this fraction of their speed
+  breakwater: { name: 'Lifeboat station', range: 24 },  // wrecks within this range cost half
 };
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo'), SHOT = Q.get('shot'), SELFTEST = Q.has('selftest');
@@ -454,7 +460,7 @@ const PADS = [[20, 15.5], [160, 15.5], [-90, 15.5], [-90, 33], [-162, 32], [-18,
   ring.position.y = 1.27; g.add(ring);
   obstacles.push({ x, z, r: base.userData.waterR * .9, kind: 'pad' });
   rockFoam.push({ x, z, r: base.userData.waterR * .85, w: 1.6 });
-  return { i, x, z, group: g, ring, kind: null, obj: null };
+  return { i, x, z, group: g, ring, kind: null, obj: null, level: 0 };
 });
 
 // =====================================================================
@@ -566,7 +572,7 @@ function inBeam(x, z) {
 const concrete = new THREE.MeshStandardMaterial({ color: 0x6b6862, roughness: .95 });
 const beaconSlots = [];   // index into U.uBeacons
 function buildOn(pad, kind) {
-  pad.kind = kind; const g = new THREE.Group(); g.position.y = 1.25; pad.group.add(g); pad.obj = g;
+  pad.kind = kind; pad.level = 1; const g = new THREE.Group(); g.position.y = 1.25; pad.group.add(g); pad.obj = g;
   pad.ring.material.opacity = 0;
   if (kind === 'beacon') {
     const col = new THREE.Mesh(new THREE.CylinderGeometry(.55, .8, 2.6, 10), stone); col.position.y = 1.3; col.castShadow = true; g.add(col);
@@ -601,6 +607,29 @@ function buildOn(pad, kind) {
     }
     calmZones.push({ x: pad.x, z: pad.z, r: KINDS.breakwater.range });
     U.uCalm.value[pad.i].set(pad.x, pad.z, KINDS.breakwater.range, 1);
+  }
+}
+function upgradeOn(pad) {
+  pad.level = 2; const g = pad.obj;
+  const mark = new THREE.Mesh(new THREE.RingGeometry(1.92, 2.08, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
+    color: 0xf2c879, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  mark.position.y = .03; g.add(mark);                                   // a gold ring marks an upgraded pad
+  if (pad.kind === 'beacon') {                                           // watchfire: a taller, brighter fire
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(1, .85, .35, 12), new THREE.MeshStandardMaterial({ color: 0x1b1a18, metalness: .5, roughness: .5 }));
+    crown.position.y = 3.15; g.add(crown);
+    for (let i = 0; i < 3; i++) { const f = glow(new THREE.Color(3.4, 1.5, .4), 2.8 - i * .6); f.position.y = 3.9 + i * .45; g.add(f); pad.fx.fl.push(f); }
+    pad.fx.big.scale.setScalar(20); pad.fx.base = 60;
+  } else if (pad.kind === 'buoy') {                                      // bell buoy: a frame and bell on top
+    const bronze = new THREE.MeshStandardMaterial({ color: 0x8a6a2e, metalness: .8, roughness: .35 });
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(.18, .38, .5, 14, 1, true), bronze); bell.position.y = 2.75; pad.fx.buoy.add(bell);
+    for (const sx of [-.42, .42]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1, 5), bronze); post.position.set(sx, 2.7, 0); pad.fx.buoy.add(post); }
+    pad.fx.lightG.position.y = 3.3; pad.fx.bell = bell;
+  } else {                                                               // lifeboat station: a boat on the platform, a flag
+    const boat = new THREE.Mesh(hullGeo, [new THREE.MeshStandardMaterial({ color: 0xc9c2b2, roughness: .7 }), new THREE.MeshStandardMaterial({ color: 0xb8402c, roughness: .6 })]);
+    boat.scale.setScalar(.5); boat.position.set(0, .05, 0); boat.rotation.y = -Math.atan2(pad.z, pad.x); boat.castShadow = true; g.add(boat);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 2.6, 5), stone); pole.position.set(-1.2, 1.3, -1.2); g.add(pole);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(.8, .5), new THREE.MeshStandardMaterial({ color: 0xb8402c, side: THREE.DoubleSide })); flag.position.set(-.8, 2.35, -1.2); g.add(flag);
+    pad.fx = { flag };
   }
 }
 const rangeRing = new THREE.Mesh(new THREE.RingGeometry(.965, 1, 128).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
@@ -662,7 +691,9 @@ function updateShip(s, dt) {
   s.t += dt;
   if (s.state === 'sail' || s.state === 'aground') {
     if (s.state === 'aground') { s.ground -= dt; if (s.ground <= 0) s.state = 'sail'; }
-    const lit = G.forceSight !== null ? G.forceSight > 0 : isLit(s.x, s.z);
+    let lit = G.forceSight !== null ? G.forceSight > 0 : isLit(s.x, s.z);
+    for (const p of PADS) if (p.level === 2 && p.kind === 'beacon' && Math.hypot(s.x - p.x, s.z - p.z) < KINDS.beacon.range) s.guided = UPGRADES.beacon.hold;
+    if (s.guided > 0) { s.guided -= dt; lit = true; }
     s.sight = lit ? 1 : Math.max(0, s.sight - dt / CFG.sightHold);
     const k = s.sight, fx_ = Math.cos(s.h), fz_ = Math.sin(s.h);
     // every ship makes for the harbour; light decides which obstacles it can see (ADR 0004)
@@ -683,6 +714,7 @@ function updateShip(s, dt) {
     s.h += clamp(diff, -CFG.turn * dt, CFG.turn * dt);
     const near = smooth(4, 14, hl);
     let v = CFG.shipSpeed * (CFG.blind + (1 - CFG.blind) * k) * lerp(.55, 1, near) * (s.state === 'aground' ? .35 : 1);
+    if (PADS.some(p => p.level === 2 && p.kind === 'buoy' && Math.hypot(s.x - p.x, s.z - p.z) < KINDS.buoy.range)) v *= UPGRADES.buoy.slow;
     const calm = calmAt(s.x, s.z), cur = CFG.current * calm;
     s.x += (Math.cos(s.h) * v + Math.cos(G.windA) * cur) * dt;
     s.z += (Math.sin(s.h) * v + Math.sin(G.windA) * cur) * dt;
@@ -752,7 +784,9 @@ function repair() {
 function wreck(s, o) {
   s.state = 'wreck'; s.sink = 0; s.rollDir = Math.random() < .5 ? -1 : 1;
   if (G.state !== 'play') return;
-  G.wrecked++; G.integrity = Math.max(0, G.integrity - CFG.wreckDamage);
+  const lifeboat = PADS.some(p => p.level === 2 && p.kind === 'breakwater' && Math.hypot(s.x - p.x, s.z - p.z) < UPGRADES.breakwater.range);
+  G.wrecked++; G.integrity = Math.max(0, G.integrity - CFG.wreckDamage / (lifeboat ? 2 : 1));
+  if (lifeboat) float({ x: s.x, z: s.z + 3 }, 'Crew saved', '#b9d3e0');
   // the harbour's five houses go dark one by one, one for every fifth of its integrity lost
   applyHouses();
   float(s, 'Wrecked', '#e07a6e'); G.shake = Math.max(G.shake, .9); Sound.crash();
@@ -817,14 +851,25 @@ repairCard.addEventListener('pointerdown', e => { e.stopPropagation(); repair();
 buildEl.appendChild(repairCard);
 const demolishCard = document.createElement('div');
 demolishCard.className = 'card';
-demolishCard.innerHTML = `<div class="top"><span class="name">Demolish</span><span class="key">X</span></div><div class="desc">clears a pad</div><div class="cost">half the cost back</div>`;
+demolishCard.innerHTML = `<div class="top"><span class="name">Demolish</span><span class="key">X</span></div><div class="desc">clears a pad</div><div class="cost">half back</div>`;
 demolishCard.addEventListener('pointerdown', e => { e.stopPropagation(); select('demolish'); });
 buildEl.appendChild(demolishCard);
+const upgradeCard = document.createElement('div');
+upgradeCard.className = 'card';
+upgradeCard.innerHTML = `<div class="top"><span class="name">Upgrade</span><span class="key">U</span></div><div class="desc">a new power, once</div><div class="cost">its cost again</div>`;
+upgradeCard.addEventListener('pointerdown', e => { e.stopPropagation(); select('upgrade'); });
+buildEl.insertBefore(upgradeCard, repairCard);
+function upgrade(pad) {
+  const cost = KINDS[pad.kind].cost;
+  if (G.supplies < cost) { nope(upgradeCard); return false; }
+  G.supplies -= cost; upgradeOn(pad); Sound.bell();
+  float(pad, UPGRADES[pad.kind].name, '#f2c879'); return true;
+}
 // takes a structure down and gives back half its cost, rounded down (gameplay.md)
 function demolish(pad) {
-  const kind = pad.kind, back = Math.floor(KINDS[kind].cost / 2);
+  const kind = pad.kind, back = Math.floor(KINDS[kind].cost * pad.level / 2);
   pad.group.remove(pad.obj); pad.obj.traverse(o => { if (o.isLight) o.dispose?.(); });
-  pad.kind = pad.obj = pad.fx = null;
+  pad.kind = pad.obj = pad.fx = null; pad.level = 0;
   if (kind === 'beacon') U.uBeacons.value[pad.i].set(0, 0, 0, 0);
   if (kind === 'breakwater') { calmZones.splice(calmZones.findIndex(c => c.x === pad.x && c.z === pad.z), 1); U.uCalm.value[pad.i].set(0, 0, 0, 0); }
   if (kind === 'buoy') for (const r of REEFS) r.buoyed = PADS.some(p => p.kind === 'buoy' && Math.hypot(r.x - p.x, r.z - p.z) < KINDS.buoy.range + r.r);
@@ -853,6 +898,8 @@ function updateHud() {
   repairCard.classList.toggle('poor', G.supplies < CFG.repairCost || G.integrity >= CFG.integrity);
   demolishCard.classList.toggle('sel', G.selected === 'demolish');
   demolishCard.classList.toggle('poor', !PADS.some(p => p.kind));
+  upgradeCard.classList.toggle('sel', G.selected === 'upgrade');
+  upgradeCard.classList.toggle('poor', !PADS.some(p => p.kind && p.level < 2 && G.supplies >= KINDS[p.kind].cost));
 }
 
 // input
@@ -865,6 +912,7 @@ addEventListener('pointerdown', e => {
   if (G.state === 'title') return start();
   if (G.state !== 'play' || G.paused) return;
   if (e.button === 2) { drag = { x: e.clientX, y: e.clientY, moved: false }; return; }
+  if (G.selected === 'upgrade') { if (G.hoverPad?.kind && G.hoverPad.level < 2 && upgrade(G.hoverPad)) G.selected = null; return; }
   if (G.selected === 'demolish') { if (G.hoverPad?.kind) { demolish(G.hoverPad); G.selected = null; } return; }
   if (G.selected && G.hoverPad && !G.hoverPad.kind) {
     const k = G.selected; G.supplies -= KINDS[k].cost; buildOn(G.hoverPad, k); Sound.bell();
@@ -879,6 +927,7 @@ addEventListener('keydown', e => {
   else if (e.key === ' ') { if (G.state === 'play') { G.paused = !G.paused; $('paused').classList.toggle('hide', !G.paused); } e.preventDefault(); }
   else if (e.key === 'r' || e.key === 'R') repair();
   else if (e.key === 'x' || e.key === 'X') select('demolish');
+  else if (e.key === 'u' || e.key === 'U') select('upgrade');
   else for (const [k, v] of Object.entries(KINDS)) if (e.key === v.key) select(k);
 });
 $('again').addEventListener('click', () => { location.search = '?play'; });
@@ -1035,6 +1084,7 @@ function selftest() {
 if (SELFTEST) { selftest(); }
 else {
   if (AUTOPLAY) { G.state = 'title'; start(); $('title').classList.add('hide'); }
+  for (const i of (Q.get('up') || '').split(',').filter(Boolean)) { const p = PADS[Number(i)]; if (p?.kind) upgradeOn(p); }
   if (Q.has('raze')) { const p = PADS[Number(Q.get('raze'))]; if (p?.kind) demolish(p); }
   if (Q.has('zoom')) PLAY.dist = PLAY.tdist = clamp(Number(Q.get('zoom')), ...CAM_LIMITS.dist);
   if (Q.has('turn')) PLAY.az = PLAY.taz = Number(Q.get('turn')) * D2R;
@@ -1077,20 +1127,22 @@ else {
     const razing = G.selected === 'demolish';
     for (const p of PADS) {
       // building lights the free pads gold; demolishing lights the built ones red
-      const lit = razing ? !!p.kind : !p.kind && !!G.selected;
+      const lit = razing ? !!p.kind : G.selected === 'upgrade' ? p.kind && p.level < 2 : !p.kind && !!G.selected;
       p.ring.material.color.set(razing ? 0xe0604f : 0xf2c879);
       p.ring.material.opacity = lit ? .35 + .5 * pulse + (p === G.hoverPad ? .5 : 0) : (p.kind ? 0 : .12);
     }
-    const showPad = G.selected && KINDS[G.selected] && G.hoverPad && !G.hoverPad.kind ? G.hoverPad : null;
+    const hp = G.hoverPad, upPad = G.selected === 'upgrade' && hp?.kind && hp.level < 2 ? hp : null;
+    const showPad = G.selected && KINDS[G.selected] && hp && !hp.kind ? hp : upPad;
     rangeRing.visible = !!showPad;
-    if (showPad) { rangeRing.position.set(showPad.x, .4, showPad.z); rangeRing.scale.setScalar(KINDS[G.selected].range); }
+    if (showPad) { rangeRing.position.set(showPad.x, .4, showPad.z);
+      rangeRing.scale.setScalar(upPad ? (upPad.kind === 'breakwater' ? UPGRADES.breakwater.range : KINDS[upPad.kind].range) : KINDS[G.selected].range); }
     document.body.style.cursor = showPad || (razing && G.hoverPad?.kind) ? 'pointer' : 'default';
 
     if (playing || G.state === 'won' || G.state === 'lost') simulate(playing ? dt : (G.state === 'won' ? dt : 0));
 
     // structures
     for (const p of PADS) {
-      if (p.kind === 'beacon') { const f = .8 + .2 * Math.sin(G.real * 13 + p.i) * Math.sin(G.real * 7.3); p.fx.pl.intensity = 40 * f;
+      if (p.kind === 'beacon') { const f = .8 + .2 * Math.sin(G.real * 13 + p.i) * Math.sin(G.real * 7.3); p.fx.pl.intensity = (p.fx.base || 40) * f;
         p.fx.fl.forEach((s, i) => { s.position.x = Math.sin(G.real * (6 + i) + i) * .08; s.material.opacity = .7 + .3 * Math.sin(G.real * (9 + i * 3)); });
         U.uBeacons.value[p.i].w = .85 + .15 * f; }
       if (p.kind === 'buoy') { const w = waveAt(p.x + 2.9, p.z, U.uTime.value); p.fx.buoy.position.y = -1.25 + w.h * .9; p.fx.buoy.rotation.set(w.gz * .5, 0, -w.gx * .5);
