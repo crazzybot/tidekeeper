@@ -10,10 +10,16 @@ post-processing (bloom), which is a lot to write on raw WebGL.
 
 ## Decision
 
-- Three.js **0.170.0**, loaded from jsDelivr through an import map:
-  `three` for the core and `three/addons/` for `EffectComposer`,
-  `UnrealBloomPass`, `OutputPass` and `BufferGeometryUtils`. The version is
-  pinned so a new release can't change the game under us.
+- Three.js **0.187.0**, the latest release (30 October 2026), loaded
+  from jsDelivr through an import map: `three` for the core and
+  `three/addons/` for `EffectComposer`, `UnrealBloomPass`, `OutputPass`
+  and `BufferGeometryUtils`. The version is pinned so a new release can't
+  change the game under us; moving to a new one is a deliberate change,
+  checked with screenshots and `?selftest`.
+- Moving from 0.170.0 to 0.187.0 changed two things in the code:
+  `THREE.Clock` is deprecated, so the main loop uses `THREE.Timer`, fed
+  the frame's timestamp; and `PCFSoftShadowMap` was removed, so shadows
+  use `PCFShadowMap`, which looked the same in the screenshots.
 - All game code is one `<script type="module">` in the file, with CSS and
   HTML for the interface in the same file.
 - The code is organised in sections in the file (noise, sea, rocks,
