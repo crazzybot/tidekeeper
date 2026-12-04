@@ -105,7 +105,7 @@ const CFG = {
   beamTurn: 110 * D2R, beamHalf: 9 * D2R, beamRange: 62, beamTilt: 10 * D2R, sightHold: 4,
   spawnR: 78, harbourSector: [55 * D2R, 125 * D2R],
   shipSpeed: 2.6, blind: 0.7, lookout: 0.5, turn: 50 * D2R, current: 0.55,
-  integrity: 100, wreckDamage: 10, perShip: 2, startSupplies: 5,
+  integrity: 100, wreckDamage: 20, repairCost: 4, repairAmount: 20, perShip: 2, startSupplies: 5,
 };
 const KINDS = {
   beacon:     { key: '1', name: 'Beacon',     cost: 4, range: 13, desc: 'lights the sea around it' },
@@ -736,13 +736,25 @@ function dock(s) {
   float(s, `+${CFG.perShip} supplies`, '#f2c879');
   const el = document.getElementById('supplies'); el.classList.add('up'); setTimeout(() => el.classList.remove('up'), 900);
 }
+// the harbour's five houses go dark one by one, one for every fifth of its integrity lost, and light again when repaired
+function applyHouses() {
+  houses.forEach((h, i) => { h.lit = G.integrity > (houses.length - 1 - i) * 100 / houses.length;
+    if (h.lit) h.wm.color.setRGB(3, 1.7, .6); else h.wm.color.setRGB(.02, .02, .02); });
+  harbourLight.intensity = 30 * houses.filter(h => h.lit).length / houses.length;
+}
+function repair() {
+  if (G.state !== 'play' || G.paused) return false;
+  if (G.supplies < CFG.repairCost || G.integrity >= CFG.integrity) { nope(repairCard); return false; }
+  G.supplies -= CFG.repairCost; G.integrity = Math.min(CFG.integrity, G.integrity + CFG.repairAmount);
+  applyHouses(); Sound.bell(); float(HARBOUR, 'Repaired', '#f2c879');
+  return true;
+}
 function wreck(s, o) {
   s.state = 'wreck'; s.sink = 0; s.rollDir = Math.random() < .5 ? -1 : 1;
   if (G.state !== 'play') return;
   G.wrecked++; G.integrity = Math.max(0, G.integrity - CFG.wreckDamage);
   // the harbour's five houses go dark one by one, one for every fifth of its integrity lost
-  houses.forEach((h, i) => { if (h.lit && G.integrity <= (houses.length - 1 - i) * 100 / houses.length) { h.lit = false; h.wm.color.setRGB(.02, .02, .02); } });
-  harbourLight.intensity = 30 * houses.filter(h => h.lit).length / houses.length;
+  applyHouses();
   float(s, 'Wrecked', '#e07a6e'); G.shake = Math.max(G.shake, .9); Sound.crash();
   if (!SELFTEST) for (let i = 0; i < 9; i++) {
     const d = new THREE.Mesh(new THREE.BoxGeometry(.5 + Math.random() * .7, .12, .2 + Math.random() * .3), mats.hull);
@@ -798,9 +810,15 @@ for (const [k, v] of Object.entries(KINDS)) {
   c.addEventListener('pointerdown', e => { e.stopPropagation(); select(k); });
   buildEl.appendChild(c); v.el = c;
 }
+const repairCard = document.createElement('div');
+repairCard.className = 'card';
+repairCard.innerHTML = `<div class="top"><span class="name">Repair</span><span class="key">R</span></div><div class="desc">+${CFG.repairAmount} to the harbour</div><div class="cost">${CFG.repairCost} supplies</div>`;
+repairCard.addEventListener('pointerdown', e => { e.stopPropagation(); repair(); });
+buildEl.appendChild(repairCard);
+function nope(el) { if (!el) return; el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); }
 function select(kind) {
   if (G.state !== 'play') return;
-  if (kind && G.supplies < KINDS[kind].cost) { const el = KINDS[kind].el; el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); return; }
+  if (kind && G.supplies < KINDS[kind].cost) { nope(KINDS[kind].el); return; }
   G.selected = G.selected === kind ? null : kind;
 }
 const floatersEl = $('floaters'), floaters = [];
@@ -816,6 +834,7 @@ function updateHud() {
   $('integ').style.width = G.integrity + '%'; $('integ').style.background = G.integrity <= 40 ? 'var(--red)' : 'var(--ink)';
   $('saved').textContent = G.saved; $('wrecked').textContent = G.wrecked; $('supplies').textContent = G.supplies;
   for (const [k, v] of Object.entries(KINDS)) { v.el.classList.toggle('poor', G.supplies < v.cost); v.el.classList.toggle('sel', G.selected === k); }
+  repairCard.classList.toggle('poor', G.supplies < CFG.repairCost || G.integrity >= CFG.integrity);
 }
 
 // input
@@ -839,6 +858,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'q' || e.key === 'Q') PLAY.taz -= 30 * D2R;
   else if (e.key === 'e' || e.key === 'E') PLAY.taz += 30 * D2R;
   else if (e.key === ' ') { if (G.state === 'play') { G.paused = !G.paused; $('paused').classList.toggle('hide', !G.paused); } e.preventDefault(); }
+  else if (e.key === 'r' || e.key === 'R') repair();
   else for (const [k, v] of Object.entries(KINDS)) if (e.key === v.key) select(k);
 });
 $('again').addEventListener('click', () => { location.search = '?play'; });
@@ -972,8 +992,10 @@ function selftest() {
   }
   // a whole night with a greedy keeper: the beam turns toward the blind ship closest to a reef
   for (let run = 0; run < 4; run++) {
-    G.forceSight = null; G.ships.length = 0; G.saved = G.wrecked = 0; G.integrity = 1e9; G.t = 0; G.spawnIn = 0; G.firstWave = 1; G.state = 'play';
-    const rnd = mulberry32(run + 1), mr = Math.random; Math.random = rnd;
+    const seed = run % 2;
+    G.forceSight = null; G.ships.length = 0; G.saved = G.wrecked = 0; G.integrity = CFG.integrity; G.supplies = CFG.startSupplies; G.t = 0; G.spawnIn = 0; G.firstWave = 1; G.state = 'play';
+    const repairs = run >= 2; let lostAt = null;
+    const rnd = mulberry32(seed + 1), mr = Math.random; Math.random = rnd;
     for (let step = 0; step < CFG.night * 30; step++) {
       let best = null, bestScore = 1e9;
       for (const sh of G.ships) if (sh.state === 'sail') {
@@ -981,10 +1003,12 @@ function selftest() {
         const score = danger + sh.sight * 12; if (score < bestScore) { bestScore = score; best = sh; }
       }
       if (best) { const tA = Math.atan2(best.z - LAMP.z, best.x - LAMP.x), dA = wrapA(tA - beam.angle); beam.angle = wrapA(beam.angle + clamp(dA, -CFG.beamTurn / 30, CFG.beamTurn / 30)); }
+      if (repairs && G.integrity < CFG.integrity && G.supplies >= CFG.repairCost) repair();
       simulate(1 / 30);
+      if (G.state === 'lost') { lostAt = Math.round(G.t); break; }
     }
     Math.random = mr;
-    out['night' + run] = { saved: G.saved, wrecked: G.wrecked };
+    out['night' + run + (repairs ? '+repair' : '')] = { saved: G.saved, wrecked: G.wrecked, lostAt };
   }
   document.body.innerHTML = `<pre id="selftest">${JSON.stringify(out)}</pre>`;
 }

@@ -74,14 +74,20 @@ ships. A wreck damages the harbour. Keep the harbour standing until dawn.
 
 ## The harbour
 
-- The harbour starts at **100 integrity**. Each wreck takes **10**, so the
-  tenth wreck loses the game. In a simulated night (`?selftest`), a keeper
-  who only aims the beam and builds nothing wrecks 7 to 15 of about 45
-  ships: aiming alone isn't quite enough, and building is what carries
-  the night. At 20 per wreck, the fifth wreck could end the game in the
-  first two minutes, before the player had the supplies to build.
+- The harbour starts at **100 integrity**. Each wreck takes **20**, so five
+  wrecks without repairs lose the game. Losing within the night is a real
+  threat, and **repairs** are the way back.
+- **Repair** (key **R**, or its card on the build bar) spends
+  **4 supplies** to mend **20 integrity**, which undoes one wreck, up to
+  100. Two saved ships pay for one repair, so a keeper who saves more than
+  they lose can keep the harbour standing, at the cost of not building.
+- In a simulated night (`?selftest`), a keeper who only aims the beam and
+  builds nothing wrecks 7 to 15 of about 45 ships. Without repairs it lost
+  at 2:23 and 3:16. Repairing whenever it could, it lasted to dawn both
+  times, mending 9 and 15 wrecks. So repairs make aiming alone
+  survivable, and building is what lets the supplies go further.
 - The damage shows on the harbour itself: its five houses go dark one by
-  one, one for every 20 integrity lost.
+  one, one for every 20 integrity lost, and light again as it's repaired.
 
 ## Building
 
@@ -109,6 +115,7 @@ moved: a choice made in the storm stays made.
   breakwater. The pads you can build on light up, and the pad under the
   cursor shows the structure's range. **Click** a pad to build there.
   **Esc** or a right click cancels.
+- **R** repairs the harbour.
 - **Space** pauses.
 - The title screen starts the game on a click, which also starts the
   sound (browsers only play audio after a gesture).
