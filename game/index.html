@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tidekeeper</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #efe6d4; --dim: rgba(239,230,212,.55); --gold: #f2c879; --red: #d9534a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #04080b; overflow: hidden; }
+  body { font-family: "Cormorant Garamond", Georgia, serif; color: var(--ink); user-select: none; }
+  canvas { display: block; }
+  .lbl { font-variant: small-caps; letter-spacing: .18em; font-size: 15px; color: var(--dim); text-transform: lowercase; }
+  #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.5s; }
+  #hud.on { opacity: 1; }
+  #tl { position: absolute; left: 34px; top: 26px; width: 230px; }
+  #clock { font-size: 40px; line-height: 1; margin: 2px 0 14px; font-weight: 400; }
+  .bar { height: 3px; background: rgba(239,230,212,.15); margin: 6px 0 10px; }
+  .bar i { display: block; height: 100%; width: 100%; background: var(--ink); transition: width .6s, background .6s; }
+  #tally { font-size: 18px; }
+  #tally b { font-weight: 600; }
+  #tr { position: absolute; right: 34px; top: 26px; text-align: right; }
+  #supplies { font-size: 40px; line-height: 1; margin-top: 2px; transition: color .4s; }
+  #supplies.up { color: var(--gold); }
+  #build { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; gap: 10px; pointer-events: auto; }
+  .card { width: 140px; padding: 9px 12px 10px; border: 1px solid rgba(239,230,212,.22); background: rgba(4,8,11,.55);
+          backdrop-filter: blur(4px); cursor: pointer; transition: border-color .2s, opacity .3s, background .2s; }
+  .card:hover { border-color: rgba(239,230,212,.5); }
+  .card.sel { border-color: var(--gold); background: rgba(242,200,121,.12); }
+  .card.poor { opacity: .38; }
+  .card.no { animation: no .35s; }
+  @keyframes no { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  .card .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .card .name { font-size: 20px; }
+  .card .key { font-size: 13px; color: var(--dim); border: 1px solid rgba(239,230,212,.3); padding: 0 5px; }
+  .card .desc { font-size: 14px; color: var(--dim); font-style: italic; line-height: 1.2; margin-top: 3px; }
+  .card .cost { font-size: 15px; color: var(--gold); margin-top: 4px; }
+  #help { position: absolute; left: 34px; bottom: 30px; max-width: 300px; font-size: 14px; color: var(--dim); font-style: italic; line-height: 1.5; }
+  #hint { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font-size: 28px; font-style: italic;
+          text-shadow: 0 0 20px #000; opacity: 0; transition: opacity 1.5s; text-align: center; }
+  #floaters div { position: absolute; transform: translate(-50%, -100%); font-size: 19px; white-space: nowrap;
+                  text-shadow: 0 0 8px #000, 0 0 3px #000; font-style: italic; }
+  .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+             text-align: center; transition: opacity 1.4s; }
+  .overlay.hide { opacity: 0; pointer-events: none; }
+  #title { cursor: pointer; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 30%, rgba(0,0,0,.55) 100%); }
+  #title h1 { font-weight: 400; font-size: 92px; letter-spacing: .42em; margin: 0 0 0 .42em; text-shadow: 0 0 40px rgba(0,0,0,.8); }
+  #title p { font-size: 24px; font-style: italic; color: var(--dim); margin: 10px 0 60px; }
+  #title .cta { font-size: 17px; letter-spacing: .3em; text-transform: lowercase; font-variant: small-caps; animation: pulse 2.6s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  #end { background: rgba(4,8,11,.55); }
+  #end h2 { font-weight: 400; font-size: 64px; letter-spacing: .2em; margin: 0; }
+  #end p { font-size: 22px; font-style: italic; color: var(--dim); max-width: 560px; }
+  #end button { margin-top: 26px; font: inherit; font-size: 18px; letter-spacing: .25em; font-variant: small-caps; text-transform: lowercase;
+                color: var(--ink); background: none; border: 1px solid rgba(239,230,212,.4); padding: 10px 26px; cursor: pointer; }
+  #end button:hover { border-color: var(--gold); }
+  #paused { font-size: 40px; letter-spacing: .3em; font-variant: small-caps; pointer-events: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="hud">
+  <div id="tl">
+    <div class="lbl">dawn in</div><div id="clock">5:00</div>
+    <div class="lbl">harbour</div><div class="bar"><i id="integ"></i></div>
+    <div id="tally">Saved <b id="saved">0</b> &nbsp;·&nbsp; Wrecked <b id="wrecked">0</b></div>
+  </div>
+  <div id="tr"><div class="lbl">supplies</div><div id="supplies">5</div></div>
+  <div id="help">Mouse — aim the beam<br>Wheel — zoom &nbsp;·&nbsp; Q E — turn<br>F — flare at the cursor<br>1 2 3 — build &nbsp;·&nbsp; U — upgrade<br>X — demolish &nbsp;·&nbsp; R — repair<br>Esc — cancel &nbsp;·&nbsp; Space — pause</div>
+  <div id="build"></div>
+  <div id="hint"></div>
+  <div id="floaters"></div>
+</div>
+<div id="title" class="overlay">
+  <h1>TIDEKEEPER</h1>
+  <p>The ships can't see the reefs. Keep the light, and bring them home.</p>
+  <div class="cta">click to light the lamp</div>
+</div>
+<div id="end" class="overlay hide"><h2 id="endTitle"></h2><p id="endText"></p><button id="again">another night</button></div>
+<div id="paused" class="overlay hide">paused</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// =====================================================================
+// Config: every number from docs/specs/gameplay.md lives here.
+// =====================================================================
+const D2R = Math.PI / 180;
+const CFG = {
+  night: 300, spawnFirst: 9, spawnLast: 4, maxShips: 14,
+  beamTurn: 110 * D2R, beamHalf: 9 * D2R, beamRange: 62, beamTilt: 10 * D2R, sightHold: 4,
+  spawnR: 78, harbourSector: [55 * D2R, 125 * D2R],
+  shipSpeed: 2.6, blind: 0.7, lookout: 0.5, turn: 50 * D2R, current: 0.55,
+  integrity: 100, wreckDamage: 20, repairCost: 4, repairAmount: 20, perShip: 2, startSupplies: 5,
+  // flares: a short second light, free but rationed by charges that recharge (gameplay.md)
+  flareRange: 14, flareBurn: 8, flareMax: 3, flareStart: 1, flareRecharge: [15, 8], flareReach: 72,
+};
+const KINDS = {
+  beacon:     { key: '1', name: 'Beacon',     cost: 4, range: 13, desc: 'lights the sea' },
+  buoy:       { key: '2', name: 'Buoy',       cost: 2, range: 14, desc: 'marks the reefs' },
+  breakwater: { key: '3', name: 'Breakwater', cost: 5, range: 12, desc: 'calms the sea' },
+};
+// one upgrade per structure, for its cost again, each adding a new effect (gameplay.md)
+const UPGRADES = {
+  beacon:     { name: 'Watchfire',        hold: 12 },   // guided ships keep their sight this long after leaving the light
+  buoy:       { name: 'Bell buoy',        slow: .5 },   // ships in range sail at this fraction of their speed
+  breakwater: { name: 'Lifeboat station', range: 24 },  // wrecks within this range cost half
+};
+const Q = new URLSearchParams(location.search);
+const DEMO = Q.has('demo'), SHOT = Q.get('shot'), SELFTEST = Q.has('selftest');
+const AUTOPLAY = Q.has('play') || DEMO || !!SHOT || SELFTEST;
+const FIXED_BEAM = Q.has('beam') ? Number(Q.get('beam')) * D2R : null;
+
+// =====================================================================
+// Random numbers and noise
+// =====================================================================
+function mulberry32(a) {
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function makeNoise3(seed) {
+  const rnd = mulberry32(seed), perm = [...Array(256).keys()], p = new Uint8Array(512);
+  for (let i = 255; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+  for (let i = 0; i < 512; i++) p[i] = perm[i & 255];
+  const G = [1,1,0,-1,1,0,1,-1,0,-1,-1,0,1,0,1,-1,0,1,1,0,-1,-1,0,-1,0,1,1,0,-1,1,0,1,-1,0,-1,-1];
+  const c = (x, y, z, gi) => { let t = .6 - x*x - y*y - z*z; if (t < 0) return 0; t *= t; gi = (gi % 12) * 3;
+    return t * t * (G[gi]*x + G[gi+1]*y + G[gi+2]*z); };
+  return (x, y, z) => {
+    const s = (x + y + z) / 3, i = Math.floor(x + s), j = Math.floor(y + s), k = Math.floor(z + s);
+    const t = (i + j + k) / 6, x0 = x - i + t, y0 = y - j + t, z0 = z - k + t;
+    let i1, j1, k1, i2, j2, k2;
+    if (x0 >= y0) { if (y0 >= z0) [i1,j1,k1,i2,j2,k2] = [1,0,0,1,1,0]; else if (x0 >= z0) [i1,j1,k1,i2,j2,k2] = [1,0,0,1,0,1]; else [i1,j1,k1,i2,j2,k2] = [0,0,1,1,0,1]; }
+    else { if (y0 < z0) [i1,j1,k1,i2,j2,k2] = [0,0,1,0,1,1]; else if (x0 < z0) [i1,j1,k1,i2,j2,k2] = [0,1,0,0,1,1]; else [i1,j1,k1,i2,j2,k2] = [0,1,0,1,1,0]; }
+    const G3 = 1 / 6, ii = i & 255, jj = j & 255, kk = k & 255;
+    return 32 * (c(x0, y0, z0, p[ii + p[jj + p[kk]]])
+      + c(x0 - i1 + G3, y0 - j1 + G3, z0 - k1 + G3, p[ii + i1 + p[jj + j1 + p[kk + k1]]])
+      + c(x0 - i2 + 2*G3, y0 - j2 + 2*G3, z0 - k2 + 2*G3, p[ii + i2 + p[jj + j2 + p[kk + k2]]])
+      + c(x0 - .5, y0 - .5, z0 - .5, p[ii + 1 + p[jj + 1 + p[kk + 1]]]));
+  };
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+
+const GLSL_NOISE = `
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a*vnoise(p); p = p*2.03 + 17.1; a *= .5; } return s; }
+`;
+
+// =====================================================================
+// Renderer, scene, shared uniforms
+// =====================================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+if (!SELFTEST) document.body.prepend(renderer.domElement);
+
+const FOGC = new THREE.Color(0x03070a);
+const scene = new THREE.Scene();
+scene.background = FOGC.clone();
+scene.fog = new THREE.Fog(FOGC.clone(), 120, 240);
+const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.5, 900);
+
+const BEAM_COLOR = new THREE.Color(1.0, 0.84, 0.56);
+const vec4s = n => Array.from({ length: n }, () => new THREE.Vector4());
+const U = {
+  uTime: { value: 0 }, uFlash: { value: 0 }, uDawn: { value: 0 },
+  uLamp: { value: new THREE.Vector3() },
+  uBeamDir: { value: new THREE.Vector3(1, 0, 0) }, uBeamDir2: { value: new THREE.Vector2(1, 0) },
+  uBeamCos: { value: Math.cos(CFG.beamHalf) }, uBeamRange: { value: CFG.beamRange },
+  uBeamColor: { value: BEAM_COLOR }, uFogColor: { value: FOGC },
+  uBeacons: { value: vec4s(8) }, uCalm: { value: vec4s(8) }, uRocks: { value: vec4s(48) }, uFlares: { value: vec4s(CFG.flareMax) },
+  uWind: { value: new THREE.Vector2(.3, .1) },
+};
+const RADIAL_FOG = `float radialFog(vec3 w){ return smoothstep(62., 118., length(w.xz)); }`;
+
+// =====================================================================
+// Waves: one definition, used by the sea shader and by the ships.
+// =====================================================================
+const WV = [[.62, 34, .35], [.42, 21, .95], [.30, 13, -.25], [.17, 8.5, 1.55], [.10, 5.6, .6]]
+  .map(([a, l, d], i) => { const k = 2 * Math.PI / l; return { a, k, w: Math.sqrt(9.8 * k) * .75, dx: Math.cos(d), dz: Math.sin(d), ph: i * 1.7 }; });
+const calmZones = [];   // {x, z, r} for every breakwater
+function calmAt(x, z) {
+  let c = 1; for (const b of calmZones) c *= .25 + .75 * smooth(b.r * .5, b.r * 1.05, Math.hypot(x - b.x, z - b.z)); return c;
+}
+const WAVE = { h: 0, gx: 0, gz: 0 };
+function waveAt(x, z, t) {
+  let h = 0, gx = 0, gz = 0;
+  for (const w of WV) { const f = w.k * (w.dx * x + w.dz * z) - w.w * t + w.ph, c = Math.cos(f);
+    h += w.a * Math.sin(f); gx += w.a * w.k * c * w.dx; gz += w.a * w.k * c * w.dz; }
+  const cm = calmAt(x, z); WAVE.h = h * cm; WAVE.gx = gx * cm; WAVE.gz = gz * cm; return WAVE;
+}
+const fx = v => v.toFixed(5);
+const GLSL_CALM = `
+float calmAt(vec2 p){ float c = 1.; for (int i = 0; i < 8; i++){ vec4 b = uCalm[i];
+  if (b.w > .5) c *= .25 + .75*smoothstep(b.z*.5, b.z*1.05, distance(p, b.xy)); } return c; }`;
+const GLSL_WAVES = GLSL_CALM + `
+vec3 waves(vec2 p, float t){ float h = 0., f; vec2 g = vec2(0.);
+${WV.map(w => `  f = ${fx(w.k)}*dot(vec2(${fx(w.dx)}, ${fx(w.dz)}), p) - ${fx(w.w)}*t + ${fx(w.ph)}; h += ${fx(w.a)}*sin(f); g += ${fx(w.a * w.k)}*cos(f)*vec2(${fx(w.dx)}, ${fx(w.dz)});`).join('\n')}
+  return vec3(h, g) * calmAt(p); }`;
+
+// =====================================================================
+// Sky
+// =====================================================================
+const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 48, 24), new THREE.ShaderMaterial({
+  uniforms: U, side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `uniform float uTime, uFlash, uDawn; uniform vec3 uFogColor; varying vec3 vDir; ${GLSL_NOISE}
+    void main(){ float h = vDir.y;
+      vec2 q = vDir.xz / (h + .25) * 1.4 + vec2(uTime * .015, uTime * .006);
+      float cl = fbm(q), cl2 = fbm(q * 2.1 + 5.);
+      vec3 top = mix(vec3(.012, .02, .028), vec3(.18, .2, .26), uDawn);
+      vec3 c = mix(uFogColor, top, smoothstep(-.02, .35, h));
+      c += vec3(.035, .045, .06) * smoothstep(.35, .8, cl) * smoothstep(-.02, .2, h);
+      c += vec3(.55, .62, .8) * uFlash * smoothstep(.3, .85, cl * .7 + cl2 * .5) * smoothstep(-.05, .15, h);
+      c += vec3(.5, .35, .3) * uDawn * (1. - smoothstep(0., .25, abs(h - .03)));
+      gl_FragColor = vec4(c, 1.); }`,
+}));
+scene.add(sky);
+
+// =====================================================================
+// Lights
+// =====================================================================
+const hemi = new THREE.HemisphereLight(0x2c4560, 0x030507, 1.3); scene.add(hemi);
+const rim = new THREE.DirectionalLight(0x6a8cb8, .9); rim.position.set(-50, 60, -40); scene.add(rim);
+const bolt = new THREE.DirectionalLight(0xc8d8ff, 0); bolt.position.set(-40, 90, -30); scene.add(bolt);
+const spot = new THREE.SpotLight(0xffe0a8, 900, 130, CFG.beamHalf * 1.35, .55, 1);
+spot.castShadow = true; spot.shadow.mapSize.set(2048, 2048); spot.shadow.camera.near = 2; spot.shadow.camera.far = 130;
+spot.shadow.bias = -.0004; scene.add(spot, spot.target);
+
+// =====================================================================
+// Sea
+// =====================================================================
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(360, 360, 320, 320).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  uniforms: U,
+  vertexShader: `uniform float uTime; uniform vec4 uCalm[8]; varying vec3 vWorld, vWave; ${GLSL_WAVES}
+    void main(){ vec4 wp = modelMatrix * vec4(position, 1.); vec3 w = waves(wp.xz, uTime);
+      wp.y += w.x; vWorld = wp.xyz; vWave = w; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+  fragmentShader: `uniform float uTime, uFlash, uDawn, uBeamCos, uBeamRange; uniform vec3 uLamp, uFogColor, uBeamColor;
+    uniform vec2 uBeamDir2; uniform vec4 uBeacons[8], uRocks[48], uCalm[8], uFlares[${CFG.flareMax}]; varying vec3 vWorld, vWave;
+    ${GLSL_NOISE} ${RADIAL_FOG} ${GLSL_CALM}
+    void main(){
+      vec2 p = vWorld.xz; float t = uTime;
+      vec2 r1 = vec2(vnoise(p*.8 + vec2(t*.6, t*.3)), vnoise(p*.8 + vec2(-t*.4, t*.5) + 7.)) - .5;
+      vec2 r2 = vec2(vnoise(p*2.4 + vec2(t*1.1, -t*.7) + 3.), vnoise(p*2.4 + vec2(t*.5, t*1.2) + 11.)) - .5;
+      vec3 N = normalize(vec3(-vWave.y - r1.x*.45 - r2.x*.25, 1., -vWave.z - r1.y*.45 - r2.y*.25));
+      vec3 V = normalize(cameraPosition - vWorld);
+      float fres = .02 + .98*pow(1. - max(dot(N, V), 0.), 5.);
+      vec3 skyc = vec3(.03, .045, .06) + uFlash*vec3(.5, .6, .8) + uDawn*vec3(.2, .2, .24);
+      vec3 col = vec3(.003, .011, .016) + vec3(0., .02, .024)*smoothstep(-.3, 1.4, vWave.x) + skyc*fres;
+      // the beam's wedge, the same test as isLit() in the game code
+      vec2 toP = p - uLamp.xz; float dist = length(toP);
+      float c = dot(toP / max(dist, .001), uBeamDir2);
+      float beam = smoothstep(uBeamCos - .016, uBeamCos + .01, c) * (1. - smoothstep(uBeamRange*.55, uBeamRange*1.1, dist)) * smoothstep(2., 9., dist);
+      vec3 L = normalize(uLamp - vWorld), H = normalize(L + V);
+      float att = 1.8 / (1. + dist*.03);
+      float glint = pow(max(dot(N, H), 0.), 70.);
+      vec3 light = uBeamColor * beam * att * ((.03 + .1*max(dot(N, L), 0.)) * (.6 + .8*vnoise(p*.35 + t*.2)) + 3.*glint);
+      // a faint halo of spill around the beam
+      light += uBeamColor * smoothstep(uBeamCos - .08, uBeamCos, c) * (1. - beam) * .025 * att * (1. - smoothstep(10., uBeamRange*1.2, dist));
+      float pools = 0.;
+      for (int i = 0; i < 8; i++){ vec4 b = uBeacons[i]; if (b.w > 0.){
+        float d = distance(p, b.xy), pool = (1. - smoothstep(0., b.z*1.1, d)) * b.w; pools += pool;
+        vec3 Lb = normalize(vec3(b.x, 3.6, b.y) - vWorld);
+        light += vec3(1., .45, .14) * pool * (.06 + 1.6*pow(max(dot(N, normalize(Lb + V)), 0.), 50.)); } }
+      // flares: cold white pools, lit from above (xz, range, strength)
+      float fpools = 0.;
+      for (int i = 0; i < ${CFG.flareMax}; i++){ vec4 f = uFlares[i]; if (f.w > 0.){
+        float d = distance(p, f.xy), pool = (1. - smoothstep(f.z*.35, f.z*1.15, d)) * f.w; fpools += pool;
+        vec3 Lf = normalize(vec3(f.x, 9., f.y) - vWorld);
+        light += vec3(.78, .86, 1.) * pool * (.045 + 1.1*pow(max(dot(N, normalize(Lf + V)), 0.), 40.)); } }
+      col += light;
+      // foam: wave crests, and rings round every rock
+      float fn = vnoise(p*1.6 + vec2(t*.3, 0.)) * vnoise(p*4.3 - vec2(0., t*.4));
+      float calm = calmAt(p);
+      float foam = smoothstep(.7, 1.5, vWave.x / max(calm, .3)) * smoothstep(.12, .4, fn) * calm;
+      for (int i = 0; i < 48; i++){ vec4 r = uRocks[i]; if (r.z > 0.){
+        float d = distance(p, r.xy) - r.z;
+        float ring = (1. - smoothstep(0., r.w, d)) * (.55 + .45*sin(d*2.4 - t*2.6 + r.x));
+        foam = max(foam, ring * smoothstep(.05, .35, fn + .22) * mix(.5, 1., calm)); } }
+      vec3 foamLit = vec3(.03, .04, .048) + uBeamColor*beam*att*.85 + vec3(1., .5, .2)*pools*.5 + vec3(.7, .8, .95)*fpools*.3 + uFlash*vec3(.6, .7, .85) + uDawn*vec3(.25);
+      col = mix(col, foamLit, clamp(foam, 0., 1.) * .9);
+      col = mix(col, uFogColor, radialFog(vWorld));
+      gl_FragColor = vec4(col, 1.);
+    }`,
+}));
+scene.add(sea);
+
+// =====================================================================
+// Rocks: icosahedra displaced by layered noise (ADR 0002)
+// =====================================================================
+const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0 });
+function makeRock({ seed, radius, height, rz = radius, detail = 4, flatTop = null, sharp = 1, cliff = .75 }) {
+  const n = makeNoise3(seed), n2 = makeNoise3(seed + 991);
+  let geo = new THREE.IcosahedronGeometry(1, detail);
+  geo.deleteAttribute('normal'); geo.deleteAttribute('uv'); geo = mergeVertices(geo);
+  const pos = geo.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).normalize();
+    const ridge = 1 - Math.abs(n(v.x * 2.2, v.y * 2.2, v.z * 2.2));
+    let d = 1 + .28 * n(v.x * 1.1, v.y * 1.1, v.z * 1.1) + .22 * sharp * (ridge * ridge - .45)
+      + .07 * n2(v.x * 5, v.y * 5, v.z * 5) + .025 * n2(v.x * 13, v.y * 13, v.z * 13);
+    let y = Math.sign(v.y) * Math.pow(Math.abs(v.y), cliff);   // steeper sides
+    let x = v.x * d * radius, z = v.z * d * rz;
+    y = y * d * (y > 0 ? height : height * .8);
+    // strata: horizontal ledges
+    y += .12 * height * Math.sin(y / height * 9 + n2(v.x * 2, 0, v.z * 2) * 2) * (y > 0 ? 1 : 0) * .3;
+    if (flatTop !== null && y > flatTop) y = flatTop + (y - flatTop) * .12 + .15 * n2(x * .3, 1, z * .3);
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  const nor = geo.attributes.normal, col = new Float32Array(pos.count * 3), c = new THREE.Color();
+  let waterR = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), up = nor.getY(i);
+    const s = n2(x * .9, y * .9, z * .9) * .5 + .5, speck = n(x * 4, y * 4, z * 4);
+    c.setRGB(.13 + .07 * s, .12 + .06 * s, .11 + .05 * s);                         // basalt
+    if (up > .72 && y > .9) c.lerp(new THREE.Color(.07, .1, .045), smooth(.72, .9, up) * .85); // moss on flat tops
+    if (speck > .55) c.lerp(new THREE.Color(.34, .33, .29), .45);                    // lichen
+    c.multiplyScalar(lerp(.25, 1, smooth(-.2, 1.4, y)));                             // wet and dark at the waterline
+    col.set([c.r, c.g, c.b], i * 3);
+    if (Math.abs(y) < .45) waterR = Math.max(waterR, Math.hypot(x, z));
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mesh = new THREE.Mesh(geo, rockMat);
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.userData.waterR = waterR || radius;
+  return mesh;
+}
+
+// =====================================================================
+// The island, the lighthouse, the harbour
+// =====================================================================
+const obstacles = [];          // {x, z, r, kind, buoyed}  what ships can hit
+const rockFoam = [];           // {x, z, r, w}  foam rings in the sea shader
+const island = makeRock({ seed: 11, radius: 10.5, rz: 9.6, height: 8.5, detail: 6, flatTop: 6.2, sharp: 1.2, cliff: .55 });
+scene.add(island);
+obstacles.push({ x: 0, z: 0, r: island.userData.waterR - .4, kind: 'island' });
+rockFoam.push({ x: 0, z: 0, r: island.userData.waterR - .6, w: 3.4 });
+for (const [a, d, r, h, s] of [[-120, 10.5, 3.6, 4.5, 21], [-62, 11, 3, 3.2, 22], [5, 10.5, 2.6, 2.4, 23], [168, 10.8, 3.2, 3.8, 24], [-165, 12.5, 2.2, 1.8, 25], [30, 12, 1.6, 1.2, 26]]) {
+  const rk = makeRock({ seed: s, radius: r, height: h, detail: 5, sharp: 1.4 });
+  const x = Math.cos(a * D2R) * d, z = Math.sin(a * D2R) * d;
+  rk.position.set(x, 0, z); rk.rotation.y = s; scene.add(rk);
+  obstacles.push({ x, z, r: rk.userData.waterR * .95, kind: 'island' });
+  rockFoam.push({ x, z, r: rk.userData.waterR * .9, w: 2.2 });
+}
+const ray = new THREE.Raycaster();
+function groundAt(x, z) {
+  ray.set(new THREE.Vector3(x, 60, z), new THREE.Vector3(0, -1, 0));
+  const hit = ray.intersectObject(island)[0]; return hit ? hit.point.y : 0;
+}
+
+// lighthouse
+const LH = new THREE.Group(); scene.add(LH);
+const baseY = groundAt(0, -1);
+LH.position.set(0, baseY - .4, -1);
+const stone = new THREE.MeshStandardMaterial({ color: 0x4b4842, roughness: .95 });
+const plinth = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 3.3, 2.4, 24), stone); plinth.position.y = .6; LH.add(plinth);
+{
+  const g = new THREE.CylinderGeometry(1.15, 1.85, 11, 40, 22, false), cols = [], p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) + 5.5, red = (y > 3.2 && y < 5) || (y > 7.6 && y < 9.4);
+    cols.push(...(red ? [.55, .07, .05] : [.86, .84, .8])); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  const tower = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }));
+  tower.position.y = 1.8 + 5.5; tower.castShadow = tower.receiveShadow = true; LH.add(tower);
+  const dark = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: .5, metalness: .4 });
+  const gallery = new THREE.Mesh(new THREE.CylinderGeometry(2, 1.6, .35, 32), dark); gallery.position.y = 12.95; LH.add(gallery);
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(1.95, .04, 6, 48), dark); rail.rotation.x = Math.PI / 2; rail.position.y = 13.75; LH.add(rail);
+  for (let i = 0; i < 16; i++) { const post = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .7, 4), dark);
+    post.position.set(Math.cos(i / 16 * Math.PI * 2) * 1.95, 13.45, Math.sin(i / 16 * Math.PI * 2) * 1.95); LH.add(post); }
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.7, 16, 1, true), new THREE.MeshStandardMaterial({
+    color: 0x332a1a, emissive: 0xffc46e, emissiveIntensity: 1.6, transparent: true, opacity: .75, side: THREE.DoubleSide, roughness: .2 }));
+  glass.position.y = 14; LH.add(glass);
+  for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(.07, 1.7, .07), dark);
+    m.position.set(Math.cos(i / 8 * Math.PI * 2) * 1.12, 14, Math.sin(i / 8 * Math.PI * 2) * 1.12); LH.add(m); }
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.45, 1.4, 24), new THREE.MeshStandardMaterial({ color: 0x3a0f0c, roughness: .5, metalness: .3 }));
+  roof.position.y = 15.55; roof.castShadow = true; LH.add(roof);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(.18, 12, 8), dark); ball.position.y = 16.35; LH.add(ball);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(.45, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(8, 6.5, 4) }));
+  core.position.y = 14; LH.add(core);
+  // keeper's cottage
+  const cot = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 2.2), new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: .9 }));
+  cot.position.set(3.4, groundAt(3.4, 0) - LH.position.y + .7, 1); cot.castShadow = cot.receiveShadow = true; LH.add(cot);
+  const cr = new THREE.Mesh(new THREE.CylinderGeometry(0, 1.9, 1.2, 4, 1), new THREE.MeshStandardMaterial({ color: 0x2a2522, roughness: .8 }));
+  cr.rotation.y = Math.PI / 4; cr.scale.set(1.15, 1, .85); cr.position.set(3.4, cot.position.y + 1.6, 1); cr.castShadow = true; LH.add(cr);
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(.5, .6), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.8, .7) }));
+  win.position.set(3.4, cot.position.y + .1, 2.12); LH.add(win);
+}
+const LAMP = new THREE.Vector3(0, LH.position.y + 14, -1);
+U.uLamp.value.copy(LAMP);
+const lantern = new THREE.PointLight(0xffc477, 60, 34, 2); lantern.position.copy(LAMP).y += .2; scene.add(lantern);
+
+// glow sprites
+function glowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.2, 'rgba(255,255,255,.55)'); r.addColorStop(.5, 'rgba(255,255,255,.12)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
+}
+const GLOW = glowTexture();
+function glow(color, size, opacity = 1) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  s.scale.setScalar(size); return s;
+}
+const lampGlow = glow(new THREE.Color(2.2, 1.7, 1.0), 9); lampGlow.position.copy(LAMP); scene.add(lampGlow);
+const lampHalo = glow(new THREE.Color(1, .75, .45), 34, .22); lampHalo.position.copy(LAMP); scene.add(lampHalo);
+
+// harbour: pier and five houses on the south shore
+const HARBOUR = { x: 0, z: 19.5 };
+const wood = new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: .9 });
+let shoreZ = 6; for (let z = 4; z < 14; z += .25) { if (groundAt(0, z) < .9) { shoreZ = z - 1; break; } }
+{
+  const len = 17.5 - shoreZ;
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(2.2, .2, len), wood); deck.position.set(0, 1.05, shoreZ + len / 2);
+  deck.castShadow = deck.receiveShadow = true; scene.add(deck);
+  for (let z = shoreZ + 1; z <= 17.5; z += 2) for (const x of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, 3.4, 6), wood); post.position.set(x, -.6, z); scene.add(post); }
+  const lp = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 1.8, 6), wood); lp.position.set(.9, 2, 17.2); scene.add(lp);
+  const pg = glow(new THREE.Color(2, 1.2, .5), 2.2); pg.position.set(.9, 2.95, 17.2); scene.add(pg);
+}
+const houses = [];
+const harbourLight = new THREE.PointLight(0xffa45a, 30, 22, 2); harbourLight.position.set(0, 4, 11); scene.add(harbourLight);
+for (const [x, zz, ry] of [[-6.2, 0, .3], [-3.6, 0, -.1], [3.2, 0, .15], [5.8, 0, -.35], [-8.4, 0, .6]]) {
+  let z = 9; for (let zt = 2; zt < 12; zt += .25) { if (groundAt(x, zt) < 1.2) { z = zt - 1.2; break; } }
+  const y = groundAt(x, z), h = new THREE.Group(); h.position.set(x, y, z); h.rotation.y = ry; h.scale.setScalar(.72); scene.add(h);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2, 3.4, 1.8), new THREE.MeshStandardMaterial({ color: 0x6d655a, roughness: .95 }));
+  body.position.y = -.2; body.castShadow = body.receiveShadow = true; h.add(body);
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0, 1.6, 1.1, 4, 1), new THREE.MeshStandardMaterial({ color: 0x23201e, roughness: .8 }));
+  roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, .85); roof.position.y = 2.05; roof.castShadow = true; h.add(roof);
+  const wm = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.7, .6) });
+  for (const wx of [-.45, .45]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(.38, .5), wm); w.position.set(wx, .5, .91); h.add(w); }
+  houses.push({ group: h, wm, lit: true });
+}
+
+// =====================================================================
+// Pads
+// =====================================================================
+const PADS = [[20, 15.5], [160, 15.5], [-90, 15.5], [-90, 33], [-162, 32], [-18, 32], [-126, 50], [-54, 50]].map(([a, r], i) => {
+  const x = Math.cos(a * D2R) * r, z = Math.sin(a * D2R) * r;
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  const base = makeRock({ seed: 300 + i, radius: 2.9, height: 1.2, flatTop: .7, detail: 4, sharp: .6 }); g.add(base);
+  const plat = new THREE.Mesh(new THREE.CylinderGeometry(2, 2.3, .6, 28), new THREE.MeshStandardMaterial({ color: 0x57534c, roughness: .9 }));
+  plat.position.y = .95; plat.castShadow = plat.receiveShadow = true; g.add(plat);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.72, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
+    color: 0xf2c879, transparent: true, opacity: .15, blending: THREE.AdditiveBlending, depthWrite: false }));
+  ring.position.y = 1.27; g.add(ring);
+  obstacles.push({ x, z, r: base.userData.waterR * .9, kind: 'pad' });
+  rockFoam.push({ x, z, r: base.userData.waterR * .85, w: 1.6 });
+  return { i, x, z, group: g, ring, kind: null, obj: null, level: 0 };
+});
+
+// =====================================================================
+// Reefs: fixed seed, so every night has the same sea (ADR 0002)
+// =====================================================================
+const REEFS = [];
+{
+  const rnd = mulberry32(7);
+  for (let tries = 0; REEFS.length < 22 && tries < 4000; tries++) {
+    const a = rnd() * Math.PI * 2 - Math.PI, r = 21 + rnd() * 40;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (a > 45 * D2R && a < 135 * D2R && r < 46) continue;          // keep the harbour approach open
+    if (Math.hypot(x - HARBOUR.x, z - HARBOUR.z) < 10) continue;
+    if (REEFS.some(o => Math.hypot(o.x - x, o.z - z) < 8)) continue;
+    if (PADS.some(p => Math.hypot(p.x - x, p.z - z) < 7)) continue;
+    const size = 1.3 + rnd() * 1.5;
+    const mesh = makeRock({ seed: 1000 + tries, radius: size, rz: size * (.7 + rnd() * .5), height: .7 + rnd() * 1.6, detail: 4, sharp: 1.5 });
+    mesh.position.set(x, 0, z); mesh.rotation.y = rnd() * 6.28; scene.add(mesh);
+    const reef = { x, z, r: mesh.userData.waterR, kind: 'reef', buoyed: false, mesh };
+    if (rnd() < .5) {   // a smaller companion rock: reefs come in clusters
+      const ca = rnd() * 6.28, cs = size * .6, cx = x + Math.cos(ca) * size * 1.3, cz = z + Math.sin(ca) * size * 1.3;
+      const m2 = makeRock({ seed: 2000 + tries, radius: cs, height: .5 + rnd(), detail: 3, sharp: 1.5 });
+      m2.position.set(cx, 0, cz); scene.add(m2);
+      reef.r = Math.max(reef.r, Math.hypot(cx - x, cz - z) + m2.userData.waterR * .8);
+    }
+    REEFS.push(reef); obstacles.push(reef);
+    rockFoam.push({ x, z, r: reef.r * .8, w: 2.4 });
+  }
+}
+rockFoam.slice(0, 48).forEach((f, i) => U.uRocks.value[i].set(f.x, f.z, f.r, f.w));
+
+// =====================================================================
+// The beam: shaft, rain, spotlight (ADR 0003)
+// =====================================================================
+const beam = { angle: -2.2, target: -2.2, aimed: false, dir3: new THREE.Vector3() };
+const SHAFT_LEN = 74;
+function shaft(halfAngle, strength) {
+  const g = new THREE.ConeGeometry(SHAFT_LEN * Math.tan(halfAngle), SHAFT_LEN, 64, 24, true);
+  g.translate(0, -SHAFT_LEN / 2, 0); g.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { ...U, uStrength: { value: strength }, uLen: { value: SHAFT_LEN } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `varying vec3 vLocal, vN, vW; void main(){ vLocal = position; vN = normalize(mat3(modelMatrix) * normal);
+      vW = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`,
+    fragmentShader: `uniform float uTime, uStrength, uLen, uFlash; uniform vec3 uBeamColor; varying vec3 vLocal, vN, vW;
+      ${GLSL_NOISE} ${RADIAL_FOG}
+      void main(){ float t = clamp(vLocal.z / uLen, 0., 1.);
+        vec3 V = normalize(cameraPosition - vW);
+        float core = pow(abs(dot(normalize(vN), V)), 2.2);
+        float fall = pow(1. - t, 1.7) * smoothstep(0., .015, t);
+        float a = atan(vLocal.y, vLocal.x);
+        float n = .65 + .35*vnoise(vec2(vLocal.z*.12 - uTime*1.2, a*2.5)) * vnoise(vec2(vLocal.z*.05 - uTime*.5, a*1.3 + 4.));
+        float s = core * fall * n * uStrength * (1. - radialFog(vW)) * (1. - uFlash*.5);
+        gl_FragColor = vec4(uBeamColor * s, 1.); }`,
+  }));
+  m.position.copy(LAMP); m.renderOrder = 2; scene.add(m); return m;
+}
+const shafts = [shaft(CFG.beamHalf * .45, .55), shaft(CFG.beamHalf, .3), shaft(CFG.beamHalf * 1.5, .08)];
+
+const RAIN_N = 48000, RAIN_BOX = new THREE.Vector3(180, 42, 180);
+const rain = (() => {
+  const g = new THREE.BufferGeometry(), rnd = mulberry32(3);
+  const seed = new Float32Array(RAIN_N * 6), end = new Float32Array(RAIN_N * 2);
+  for (let i = 0; i < RAIN_N; i++) { const s = [rnd(), rnd(), rnd()]; seed.set(s, i * 6); seed.set(s, i * 6 + 3); end[i * 2 + 1] = 1; }
+  g.setAttribute('position', new THREE.BufferAttribute(seed, 3));
+  g.setAttribute('aEnd', new THREE.BufferAttribute(end, 1));
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 400);
+  const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({
+    uniforms: { ...U, uBox: { value: RAIN_BOX } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float uTime, uBeamCos, uBeamRange, uFlash; uniform vec3 uBox, uLamp, uBeamDir; uniform vec2 uWind;
+      uniform vec4 uBeacons[8]; attribute float aEnd; varying float vB, vWarm, vFog; ${RADIAL_FOG}
+      void main(){ vec3 sd = position; float H = uBox.y;
+        float s = mod(sd.y*H + uTime*30.*(.85 + .3*sd.x), H);
+        vec3 dir = normalize(vec3(uWind.x, -1., uWind.y));
+        vec3 p = vec3(sd.x*uBox.x - uBox.x*.5, H, sd.z*uBox.z - uBox.z*.5) + dir*(s / -dir.y);
+        p.xz = mod(p.xz + uBox.xz*.5, uBox.xz) - uBox.xz*.5;
+        p -= dir * (.9 + .9*sd.z) * aEnd;
+        vec3 toP = p - uLamp; float d = length(toP);
+        float inB = smoothstep(uBeamCos - .012, uBeamCos + .006, dot(toP / d, uBeamDir)) * (1. - smoothstep(uBeamRange*.6, uBeamRange*1.15, d));
+        float warm = 0.;
+        for (int i = 0; i < 8; i++){ vec4 b = uBeacons[i]; if (b.w > 0.){ float e = distance(p, vec3(b.x, 4., b.y)); warm += b.w * 1.2 / (1. + e*e*.2); } }
+        vB = inB * 3.4 / (1. + d*.025) + 1.6 / (1. + d*d*.12) + uFlash*.12;
+        vWarm = warm; vFog = 1. - radialFog(p);
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+    fragmentShader: `uniform vec3 uBeamColor; varying float vB, vWarm, vFog;
+      void main(){ vec3 c = vec3(.011, .014, .018) + uBeamColor * vB + vec3(1., .5, .2) * vWarm;
+        gl_FragColor = vec4(c * vFog * .5, 1.); }`,
+  }));
+  m.frustumCulled = false; m.renderOrder = 3; scene.add(m); return m;
+})();
+
+function setBeam(angle) {
+  const c = Math.cos(angle), s = Math.sin(angle), ct = Math.cos(CFG.beamTilt), st = Math.sin(CFG.beamTilt);
+  beam.dir3.set(c * ct, -st, s * ct);
+  U.uBeamDir.value.copy(beam.dir3); U.uBeamDir2.value.set(c, s);
+  const tgt = LAMP.clone().add(beam.dir3);
+  for (const m of shafts) m.lookAt(tgt);
+  spot.position.copy(LAMP); spot.target.position.copy(LAMP).addScaledVector(beam.dir3, 40);
+}
+function inBeam(x, z) {
+  const dx = x - LAMP.x, dz = z - LAMP.z, d = Math.hypot(dx, dz);
+  if (d < 3 || d > CFG.beamRange) return false;
+  return Math.abs(wrapA(Math.atan2(dz, dx) - beam.angle)) < CFG.beamHalf;
+}
+
+// =====================================================================
+// Structures
+// =====================================================================
+const concrete = new THREE.MeshStandardMaterial({ color: 0x6b6862, roughness: .95 });
+const beaconSlots = [];   // index into U.uBeacons
+function buildOn(pad, kind) {
+  pad.kind = kind; pad.level = 1; const g = new THREE.Group(); g.position.y = 1.25; pad.group.add(g); pad.obj = g;
+  pad.ring.material.opacity = 0;
+  if (kind === 'beacon') {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(.55, .8, 2.6, 10), stone); col.position.y = 1.3; col.castShadow = true; g.add(col);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.85, .45, .5, 12), new THREE.MeshStandardMaterial({ color: 0x1b1a18, metalness: .5, roughness: .5 }));
+    bowl.position.y = 2.85; g.add(bowl);
+    const fl = []; for (let i = 0; i < 3; i++) { const s = glow(new THREE.Color(3, 1.3, .35), 2.4 - i * .5); s.position.y = 3.3 + i * .35; g.add(s); fl.push(s); }
+    const big = glow(new THREE.Color(1, .45, .15), 14, .3); big.position.y = 3.4; g.add(big);
+    const pl = new THREE.PointLight(0xff8a3c, 40, 26, 1.6); pl.position.y = 3.6; g.add(pl);
+    pad.fx = { fl, pl, big };
+    U.uBeacons.value[pad.i].set(pad.x, pad.z, KINDS.beacon.range, 1);
+  } else if (kind === 'buoy') {
+    const red = new THREE.MeshStandardMaterial({ color: 0x9c1d16, roughness: .55 }), white = new THREE.MeshStandardMaterial({ color: 0xd8d4ca, roughness: .55 });
+    const b = new THREE.Group(); b.position.set(2.9, -1.25, 0); g.add(b);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.55, .7, 1.2, 14), red); body.position.y = .3; b.add(body);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(.5, .55, .35, 14), white); band.position.y = 1.05; b.add(band);
+    const top = new THREE.Mesh(new THREE.ConeGeometry(.5, .9, 14), red); top.position.y = 1.65; b.add(top);
+    const lightG = glow(new THREE.Color(.4, 3, .9), 2.6); lightG.position.y = 2.25; b.add(lightG);
+    body.castShadow = top.castShadow = true;
+    const marker = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 1.6, 6), stone); marker.position.y = .5; g.add(marker);
+    pad.fx = { buoy: b, lightG };
+    for (const r of REEFS) if (Math.hypot(r.x - pad.x, r.z - pad.z) < KINDS.buoy.range + r.r) r.buoyed = true;
+  } else {
+    const away = Math.atan2(pad.z, pad.x);   // the arc faces the open sea
+    for (let i = 0; i < 11; i++) {
+      const a = away + (i - 5) * .24, rr = 3.3 + (i % 2) * .5;
+      const blk = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.2, 1.4), concrete);
+      blk.position.set(Math.cos(a) * rr - 0, -1 + (i % 3) * .25, Math.sin(a) * rr);
+      blk.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0);
+      blk.rotation.set(i * .7, i * 1.3, i * .4); blk.castShadow = blk.receiveShadow = true;
+      // pad group isn't rotated, so world-space angles work directly
+      g.add(blk);
+    }
+    calmZones.push({ x: pad.x, z: pad.z, r: KINDS.breakwater.range });
+    U.uCalm.value[pad.i].set(pad.x, pad.z, KINDS.breakwater.range, 1);
+  }
+}
+function upgradeOn(pad) {
+  pad.level = 2; const g = pad.obj;
+  const mark = new THREE.Mesh(new THREE.RingGeometry(1.92, 2.08, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
+    color: 0xf2c879, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  mark.position.y = .03; g.add(mark);                                   // a gold ring marks an upgraded pad
+  if (pad.kind === 'beacon') {                                           // watchfire: a taller, brighter fire
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(1, .85, .35, 12), new THREE.MeshStandardMaterial({ color: 0x1b1a18, metalness: .5, roughness: .5 }));
+    crown.position.y = 3.15; g.add(crown);
+    for (let i = 0; i < 3; i++) { const f = glow(new THREE.Color(3.4, 1.5, .4), 2.8 - i * .6); f.position.y = 3.9 + i * .45; g.add(f); pad.fx.fl.push(f); }
+    pad.fx.big.scale.setScalar(20); pad.fx.base = 60;
+  } else if (pad.kind === 'buoy') {                                      // bell buoy: a frame and bell on top
+    const bronze = new THREE.MeshStandardMaterial({ color: 0x8a6a2e, metalness: .8, roughness: .35 });
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(.18, .38, .5, 14, 1, true), bronze); bell.position.y = 2.75; pad.fx.buoy.add(bell);
+    for (const sx of [-.42, .42]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1, 5), bronze); post.position.set(sx, 2.7, 0); pad.fx.buoy.add(post); }
+    pad.fx.lightG.position.y = 3.3; pad.fx.bell = bell;
+  } else {                                                               // lifeboat station: a boat on the platform, a flag
+    const boat = new THREE.Mesh(hullGeo, [new THREE.MeshStandardMaterial({ color: 0xc9c2b2, roughness: .7 }), new THREE.MeshStandardMaterial({ color: 0xb8402c, roughness: .6 })]);
+    boat.scale.setScalar(.5); boat.position.set(0, .05, 0); boat.rotation.y = -Math.atan2(pad.z, pad.x); boat.castShadow = true; g.add(boat);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 2.6, 5), stone); pole.position.set(-1.2, 1.3, -1.2); g.add(pole);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(.8, .5), new THREE.MeshStandardMaterial({ color: 0xb8402c, side: THREE.DoubleSide })); flag.position.set(-.8, 2.35, -1.2); g.add(flag);
+    pad.fx = { flag };
+  }
+}
+const rangeRing = new THREE.Mesh(new THREE.RingGeometry(.965, 1, 128).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
+  color: 0xf2c879, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
+rangeRing.position.y = .4; rangeRing.renderOrder = 5; rangeRing.visible = false; scene.add(rangeRing);
+
+// =====================================================================
+// Ships (ADR 0004)
+// =====================================================================
+const shipShape = new THREE.Shape();
+shipShape.moveTo(-1.5, -.55); shipShape.lineTo(.6, -.58); shipShape.quadraticCurveTo(1.5, -.42, 2, 0);
+shipShape.quadraticCurveTo(1.5, .42, .6, .58); shipShape.lineTo(-1.5, .55); shipShape.lineTo(-1.5, -.55);
+const hullGeo = new THREE.ExtrudeGeometry(shipShape, { depth: .95, bevelEnabled: true, bevelSize: .07, bevelThickness: .07, bevelSegments: 1 })
+  .rotateX(Math.PI / 2).translate(0, .6, 0);
+const sailGeo = (() => { const g = new THREE.PlaneGeometry(1.9, 2.1, 8, 8).rotateY(Math.PI / 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const z = p.getZ(i) / .95, y = p.getY(i) / 1.05; p.setX(i, .35 * (1 - z * z) * (1 - .3 * y * y)); }
+  g.computeVertexNormals(); return g; })();
+const mats = {
+  hull: new THREE.MeshStandardMaterial({ color: 0x2a1c14, roughness: .8 }),
+  deck: new THREE.MeshStandardMaterial({ color: 0x6a5038, roughness: .9 }),
+  sail: new THREE.MeshStandardMaterial({ color: 0xd9cfb6, roughness: .95, side: THREE.DoubleSide }),
+  mast: new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: .8 }),
+};
+function makeShip() {
+  const root = new THREE.Group(), tilt = new THREE.Group(); root.add(tilt);
+  const m = Object.fromEntries(Object.entries(mats).map(([k, v]) => [k, v.clone()]));
+  const hull = new THREE.Mesh(hullGeo, [m.deck, m.hull]); tilt.add(hull);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(.8, .6, .85), m.deck); cabin.position.set(-.95, .9, 0); tilt.add(cabin);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, 3.6, 6), m.mast); mast.position.set(.25, 2.3, 0); tilt.add(mast);
+  const s1 = new THREE.Mesh(sailGeo, m.sail); s1.position.set(.3, 2.25, 0); tilt.add(s1);
+  const s2 = new THREE.Mesh(sailGeo, m.sail); s2.scale.set(.8, .55, .7); s2.position.set(.3, 3.65, 0); tilt.add(s2);
+  for (const o of [hull, cabin, mast, s1, s2]) { o.castShadow = true; o.receiveShadow = true; }
+  const lanternG = glow(new THREE.Color(2.4, 1.6, .7), 2.2); lanternG.position.set(-1.35, 1.45, 0); tilt.add(lanternG);
+  root.scale.setScalar(1.45);
+  scene.add(root);
+  return { root, tilt, mats: Object.values(m).concat([lanternG.material]), lanternG };
+}
+
+const G = {
+  state: 'title', paused: false, t: 0, real: 0, supplies: CFG.startSupplies, integrity: CFG.integrity, saved: 0, wrecked: 0,
+  spawnIn: 0, ships: [], debris: [], selected: null, hoverPad: null, windA: 2.4, flash: 0, nextFlash: Q.has("flash") ? 3 : 14, flashT: -10,
+  thunderAt: -1, shake: 0, intro: 0, forceSight: null,
+  flares: [], flareCharges: CFG.flareStart, flareIn: CFG.flareRecharge[0],
+};
+
+function spawnShip(r = CFG.spawnR, a = null, rnd = Math.random) {
+  if (a === null) { const [a0, a1] = CFG.harbourSector, span = 2 * Math.PI - (a1 - a0); a = a1 + rnd() * span; }
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  const s = { x, z, h: Math.atan2(LAMP.z - z, LAMP.x - x), sight: 0, state: 'sail', t: 0, pitch: 0, roll: 0, y: 0, berth: null, model: null };
+  if (!SELFTEST) { s.model = makeShip(); placeShip(s, 0); }
+  G.ships.push(s); return s;
+}
+function isLit(x, z) {
+  if (inBeam(x, z)) return true;
+  for (const p of PADS) if (p.kind === 'beacon' && Math.hypot(x - p.x, z - p.z) < KINDS.beacon.range) return true;
+  for (const f of G.flares) if (Math.hypot(x - f.x, z - f.z) < CFG.flareRange) return true;
+  return false;
+}
+let berthNext = 0;
+function updateShip(s, dt) {
+  s.t += dt;
+  if (s.state === 'sail' || s.state === 'aground') {
+    if (s.state === 'aground') { s.ground -= dt; if (s.ground <= 0) s.state = 'sail'; }
+    let lit = G.forceSight !== null ? G.forceSight > 0 : isLit(s.x, s.z);
+    for (const p of PADS) if (p.level === 2 && p.kind === 'beacon' && Math.hypot(s.x - p.x, s.z - p.z) < KINDS.beacon.range) s.guided = UPGRADES.beacon.hold;
+    if (s.guided > 0) { s.guided -= dt; lit = true; }
+    s.sight = lit ? 1 : Math.max(0, s.sight - dt / CFG.sightHold);
+    const k = s.sight, fx_ = Math.cos(s.h), fz_ = Math.sin(s.h);
+    // every ship makes for the harbour; light decides which obstacles it can see (ADR 0004)
+    let dx = HARBOUR.x - s.x, dz = HARBOUR.z - s.z; const hl = Math.hypot(dx, dz) || 1; dx /= hl; dz /= hl;
+    for (const o of obstacles) {
+      const rx = o.x - s.x, rz = o.z - s.z, dist = Math.hypot(rx, rz), R = o.r + 1.3, look = 14 + o.r * .5;
+      // a blind lookout still sees a reef once it's almost on top of it
+      const w = o.kind === 'island' || o.buoyed ? 1 : Math.max(k, dist - R < CFG.lookout ? 1 : 0); if (w < .01) continue;
+      if (dist - R > look) continue;
+      const ahead = rx * fx_ + rz * fz_; if (ahead < -o.r) continue;
+      const lat = rx * -fz_ + rz * fx_; if (Math.abs(lat) > R + 2.5) continue;
+      const side = lat >= 0 ? -1 : 1, close = 1 - Math.max(0, dist - R) / look, st = close * close * 3.4 * w;
+      dx += -fz_ * side * st; dz += fx_ * side * st;
+      if (dist < R + 1) { dx -= rx / dist * 2 * w; dz -= rz / dist * 2 * w; }
+    }
+    if (s.state === 'aground') { dx = s.x - s.gx; dz = s.z - s.gz; }
+    const diff = wrapA(Math.atan2(dz, dx) - s.h);
+    s.h += clamp(diff, -CFG.turn * dt, CFG.turn * dt);
+    const near = smooth(4, 14, hl);
+    let v = CFG.shipSpeed * (CFG.blind + (1 - CFG.blind) * k) * lerp(.55, 1, near) * (s.state === 'aground' ? .35 : 1);
+    if (PADS.some(p => p.level === 2 && p.kind === 'buoy' && Math.hypot(s.x - p.x, s.z - p.z) < KINDS.buoy.range)) v *= UPGRADES.buoy.slow;
+    const calm = calmAt(s.x, s.z), cur = CFG.current * calm;
+    s.x += (Math.cos(s.h) * v + Math.cos(G.windA) * cur) * dt;
+    s.z += (Math.sin(s.h) * v + Math.sin(G.windA) * cur) * dt;
+    if (s.state === 'sail') {
+      for (const o of obstacles) {
+        if (Math.hypot(o.x - s.x, o.z - s.z) < o.r + .75) {
+          if (calm < .6) { s.state = 'aground'; s.ground = 2.5; s.gx = o.x; s.gz = o.z; float(s, 'Aground', '#b9d3e0'); }
+          else wreck(s, o);
+          break;
+        }
+      }
+      if (s.state === 'sail' && hl < 3.5) dock(s);
+    }
+  } else if (s.state === 'dock') {
+    const u = smooth(0, 6, s.t);
+    s.x = lerp(s.from.x, s.berth.x, u); s.z = lerp(s.from.z, s.berth.z, u);
+    s.h = s.from.h + wrapA(-Math.PI / 2 - s.from.h) * u;
+    if (s.t > 13) fadeShip(s, (s.t - 13) / 2);
+    if (s.t > 15) removeShip(s);
+  } else if (s.state === 'wreck') {
+    s.sink = (s.sink || 0) + dt;
+    if (s.sink > 5) removeShip(s);
+  }
+  if (s.model) placeShip(s, dt);
+}
+function placeShip(s, dt) {
+  const w = waveAt(s.x, s.z, U.uTime.value), c = Math.cos(s.h), sn = Math.sin(s.h);
+  const along = w.gx * c + w.gz * sn, across = -w.gx * sn + w.gz * c;
+  const k = 1 - Math.exp(-dt * 4);
+  s.pitch = lerp(s.pitch, Math.atan(along), k); s.roll = lerp(s.roll, -Math.atan(across), k);
+  s.y = lerp(s.y, w.h, k);
+  const m = s.model; m.root.position.set(s.x, s.y - .25, s.z); m.root.rotation.y = -s.h;
+  m.tilt.rotation.set(s.roll, 0, s.pitch);
+  if (s.state === 'wreck') {
+    const u = s.sink;
+    m.tilt.rotation.x += Math.min(1.5, u * .9) * s.rollDir; m.tilt.rotation.z += Math.min(.5, u * .2);
+    m.root.position.y -= u * u * .22;
+    m.lanternG.material.opacity = Math.max(0, 1 - u * .8);
+  }
+}
+function fadeShip(s, f) { for (const m of s.model?.mats || []) { m.transparent = true; m.opacity = clamp(1 - f, 0, 1); } }
+function removeShip(s) {
+  if (s.model) { scene.remove(s.model.root); s.model.mats.forEach(m => m.dispose()); }
+  G.ships.splice(G.ships.indexOf(s), 1);
+}
+function dock(s) {
+  s.state = 'dock'; s.t = 0; s.from = { x: s.x, z: s.z, h: s.h };
+  const b = berthNext++ % 4; s.berth = { x: b % 2 ? 2.5 : -2.5, z: b < 2 ? 15.2 : 12 };
+  if (G.state !== 'play') return;
+  G.saved++; G.supplies += CFG.perShip; Sound.bell();
+  float(s, `+${CFG.perShip} supplies`, '#f2c879');
+  const el = document.getElementById('supplies'); el.classList.add('up'); setTimeout(() => el.classList.remove('up'), 900);
+}
+// the harbour's five houses go dark one by one, one for every fifth of its integrity lost, and light again when repaired
+function applyHouses() {
+  houses.forEach((h, i) => { h.lit = G.integrity > (houses.length - 1 - i) * 100 / houses.length;
+    if (h.lit) h.wm.color.setRGB(3, 1.7, .6); else h.wm.color.setRGB(.02, .02, .02); });
+  harbourLight.intensity = 30 * houses.filter(h => h.lit).length / houses.length;
+}
+function repair() {
+  if (G.state !== 'play' || G.paused) return false;
+  if (G.supplies < CFG.repairCost || G.integrity >= CFG.integrity) { nope(repairCard); return false; }
+  G.supplies -= CFG.repairCost; G.integrity = Math.min(CFG.integrity, G.integrity + CFG.repairAmount);
+  applyHouses(); Sound.bell(); float(HARBOUR, 'Repaired', '#f2c879');
+  return true;
+}
+// one light per flare slot, made once: adding lights mid-game would recompile every material
+const flareLights = SELFTEST ? [] : Array.from({ length: CFG.flareMax }, () => { const l = new THREE.PointLight(0xdde6ff, 0, 34, 1.4); scene.add(l); return l; });
+// a flare bursts over a point on the sea and lights it for a few seconds, like a beacon that burns out (gameplay.md)
+function fireFlare(x, z) {
+  if (G.state !== 'play' || G.paused) return false;
+  if (G.flareCharges < 1) { nope(flareCard); return false; }
+  const d = Math.hypot(x - LAMP.x, z - LAMP.z);
+  if (d > CFG.flareReach) { x = LAMP.x + (x - LAMP.x) * CFG.flareReach / d; z = LAMP.z + (z - LAMP.z) * CFG.flareReach / d; }
+  const slot = [...Array(CFG.flareMax).keys()].find(i => !G.flares.some(f => f.slot === i));
+  if (slot === undefined) { nope(flareCard); return false; }
+  G.flareCharges--;
+  const f = { x, z, t: 0, slot, fx: null };
+  if (!SELFTEST) {
+    const g = new THREE.Group(); g.position.set(x, 18, z); scene.add(g);
+    const core = glow(new THREE.Color(3, 3.2, 3.6), 2.6), halo = glow(new THREE.Color(.7, .8, 1), 16, .35);
+    const pl = flareLights[slot]; g.add(core, halo);
+    f.fx = { g, core, halo, pl };
+  }
+  G.flares.push(f); Sound.flare(); return true;
+}
+// recharging speeds up as the night goes on, at the same pace as the ships (from 15 s to 8 s by the last minute)
+const flareRecharge = () => lerp(CFG.flareRecharge[0], CFG.flareRecharge[1], clamp(G.t / (CFG.night - 60), 0, 1));
+function updateFlares(dt) {
+  if (G.flareCharges < CFG.flareMax) { G.flareIn -= dt; if (G.flareIn <= 0) { G.flareCharges++; G.flareIn = flareRecharge(); } }
+  else G.flareIn = flareRecharge();
+  for (const f of [...G.flares]) {
+    f.t += dt; const u = f.t / CFG.flareBurn;
+    // bright at the burst, steady while it falls, dying in the last second
+    const str = f.t >= CFG.flareBurn ? 0 : Math.min(1, f.t * 6) * (1 - smooth(CFG.flareBurn - 1, CFG.flareBurn, f.t)) * (.88 + .12 * Math.sin(f.t * 31) * Math.sin(f.t * 17));
+    U.uFlares.value[f.slot].set(f.x, f.z, CFG.flareRange, str);
+    if (f.fx) { f.fx.g.position.y = lerp(18, 4, u); f.fx.pl.intensity = 160 * str; f.fx.pl.position.copy(f.fx.g.position); f.fx.core.material.opacity = str; f.fx.halo.material.opacity = .35 * str; }
+    if (f.t >= CFG.flareBurn) {
+      U.uFlares.value[f.slot].set(0, 0, 0, 0);
+      if (f.fx) { scene.remove(f.fx.g); f.fx.pl.intensity = 0; }
+      G.flares.splice(G.flares.indexOf(f), 1);
+    }
+  }
+}
+function wreck(s, o) {
+  s.state = 'wreck'; s.sink = 0; s.rollDir = Math.random() < .5 ? -1 : 1;
+  if (G.state !== 'play') return;
+  const lifeboat = PADS.some(p => p.level === 2 && p.kind === 'breakwater' && Math.hypot(s.x - p.x, s.z - p.z) < UPGRADES.breakwater.range);
+  G.wrecked++; G.integrity = Math.max(0, G.integrity - CFG.wreckDamage / (lifeboat ? 2 : 1));
+  if (lifeboat) float({ x: s.x, z: s.z + 3 }, 'Crew saved', '#b9d3e0');
+  // the harbour's five houses go dark one by one, one for every fifth of its integrity lost
+  applyHouses();
+  float(s, 'Wrecked', '#e07a6e'); G.shake = Math.max(G.shake, .9); Sound.crash();
+  if (!SELFTEST) for (let i = 0; i < 9; i++) {
+    const d = new THREE.Mesh(new THREE.BoxGeometry(.5 + Math.random() * .7, .12, .2 + Math.random() * .3), mats.hull);
+    const a = Math.random() * 6.28, sp = .6 + Math.random() * 1.4;
+    d.castShadow = true; scene.add(d);
+    G.debris.push({ m: d, x: s.x, z: s.z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, rot: Math.random() * 6, t: 0 });
+  }
+}
+
+// =====================================================================
+// Sound: generated, no files (look-and-feel.md)
+// =====================================================================
+const Sound = {
+  ctx: null,
+  start() {
+    if (this.ctx || SELFTEST) return;
+    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), d = buf.getChannelData(0);
+    let b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = (b + .02 * w) / 1.02; d[i] = w * .5 + b * 3; }
+    this.buf = buf; this.master = ctx.createGain(); this.master.gain.value = .7; this.master.connect(ctx.destination);
+    const loop = (f, q, type, g) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+      const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+      const gn = ctx.createGain(); gn.gain.value = g; s.connect(fl).connect(gn).connect(this.master); s.start(); return gn; };
+    loop(2400, .4, 'bandpass', .22);              // rain
+    loop(6500, .5, 'highpass', .05);              // rain hiss
+    this.wind = loop(320, .9, 'lowpass', .25);    // wind
+  },
+  burst(freq, dur, gain, delay = 0) {
+    if (!this.ctx) return; const ctx = this.ctx, t = ctx.currentTime + delay;
+    const s = ctx.createBufferSource(); s.buffer = this.buf;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(40, t + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .04); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    s.connect(f).connect(g).connect(this.master); s.start(t, Math.random() * 1.5); s.stop(t + dur + .1);
+  },
+  thunder(delay) { this.burst(420, 3.5, 1.1, delay); this.burst(120, 4.5, 1.2, delay + .15); },
+  crash() { this.burst(1500, .9, .9); this.burst(200, 2, .8, .05); },
+  flare() { this.burst(5000, .35, .3); this.burst(900, 1.4, .45, .3); },
+  bell() {
+    if (!this.ctx) return; const ctx = this.ctx, t = ctx.currentTime;
+    for (const [f, g] of [[660, .16], [990, .08], [1320, .05]]) { const o = ctx.createOscillator(); o.frequency.value = f;
+      const gn = ctx.createGain(); gn.gain.setValueAtTime(g, t); gn.gain.exponentialRampToValueAtTime(.001, t + 2.2);
+      o.connect(gn).connect(this.master); o.start(t); o.stop(t + 2.3); }
+  },
+};
+
+// =====================================================================
+// Interface
+// =====================================================================
+const $ = id => document.getElementById(id);
+const buildEl = $('build');
+for (const [k, v] of Object.entries(KINDS)) {
+  const c = document.createElement('div'); c.className = 'card'; c.dataset.kind = k;
+  c.innerHTML = `<div class="top"><span class="name">${v.name}</span><span class="key">${v.key}</span></div><div class="desc">${v.desc}</div><div class="cost">${v.cost} supplies</div>`;
+  c.addEventListener('pointerdown', e => { e.stopPropagation(); select(k); });
+  buildEl.appendChild(c); v.el = c;
+}
+const repairCard = document.createElement('div');
+repairCard.className = 'card';
+repairCard.innerHTML = `<div class="top"><span class="name">Repair</span><span class="key">R</span></div><div class="desc">+${CFG.repairAmount} to the harbour</div><div class="cost">${CFG.repairCost} supplies</div>`;
+repairCard.addEventListener('pointerdown', e => { e.stopPropagation(); repair(); });
+buildEl.appendChild(repairCard);
+const demolishCard = document.createElement('div');
+demolishCard.className = 'card';
+demolishCard.innerHTML = `<div class="top"><span class="name">Demolish</span><span class="key">X</span></div><div class="desc">clears a pad</div><div class="cost">half back</div>`;
+demolishCard.addEventListener('pointerdown', e => { e.stopPropagation(); select('demolish'); });
+buildEl.appendChild(demolishCard);
+const upgradeCard = document.createElement('div');
+upgradeCard.className = 'card';
+upgradeCard.innerHTML = `<div class="top"><span class="name">Upgrade</span><span class="key">U</span></div><div class="desc">a new power, once</div><div class="cost">its cost again</div>`;
+upgradeCard.addEventListener('pointerdown', e => { e.stopPropagation(); select('upgrade'); });
+buildEl.insertBefore(upgradeCard, repairCard);
+const flareCard = document.createElement('div');
+flareCard.className = 'card';
+flareCard.innerHTML = `<div class="top"><span class="name">Flare</span><span class="key">F</span></div><div class="desc">lights the sea, briefly</div><div class="cost" id="flareCost"></div>`;
+flareCard.addEventListener('pointerdown', e => { e.stopPropagation(); select('flare'); });
+buildEl.insertBefore(flareCard, KINDS.beacon.el);
+function upgrade(pad) {
+  const cost = KINDS[pad.kind].cost;
+  if (G.supplies < cost) { nope(upgradeCard); return false; }
+  G.supplies -= cost; upgradeOn(pad); Sound.bell();
+  float(pad, UPGRADES[pad.kind].name, '#f2c879'); return true;
+}
+// takes a structure down and gives back half its cost, rounded down (gameplay.md)
+function demolish(pad) {
+  const kind = pad.kind, back = Math.floor(KINDS[kind].cost * pad.level / 2);
+  pad.group.remove(pad.obj); pad.obj.traverse(o => { if (o.isLight) o.dispose?.(); });
+  pad.kind = pad.obj = pad.fx = null; pad.level = 0;
+  if (kind === 'beacon') U.uBeacons.value[pad.i].set(0, 0, 0, 0);
+  if (kind === 'breakwater') { calmZones.splice(calmZones.findIndex(c => c.x === pad.x && c.z === pad.z), 1); U.uCalm.value[pad.i].set(0, 0, 0, 0); }
+  if (kind === 'buoy') for (const r of REEFS) r.buoyed = PADS.some(p => p.kind === 'buoy' && Math.hypot(r.x - p.x, r.z - p.z) < KINDS.buoy.range + r.r);
+  G.supplies += back; Sound.crash();
+  float(pad, `+${back} supplies`, '#f2c879');
+}
+function nope(el) { if (!el) return; el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); }
+function select(kind) {
+  if (G.state !== 'play') return;
+  if (kind && G.supplies < KINDS[kind].cost) { nope(KINDS[kind].el); return; }
+  G.selected = G.selected === kind ? null : kind;
+}
+const floatersEl = $('floaters'), floaters = [];
+function float(s, text, color) {
+  if (SELFTEST) return;
+  const el = document.createElement('div'); el.textContent = text; el.style.color = color; floatersEl.appendChild(el);
+  floaters.push({ el, p: new THREE.Vector3(s.x, 3, s.z), t: 0 });
+}
+function hint(text, secs) { const h = $('hint'); h.textContent = text; h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, secs * 1000); }
+function updateHud() {
+  const left = Math.max(0, CFG.night - G.t), m = Math.floor(left / 60), s = Math.floor(left % 60);
+  $('clock').textContent = `${m}:${String(s).padStart(2, '0')}`;
+  $('integ').style.width = G.integrity + '%'; $('integ').style.background = G.integrity <= 40 ? 'var(--red)' : 'var(--ink)';
+  $('saved').textContent = G.saved; $('wrecked').textContent = G.wrecked; $('supplies').textContent = G.supplies;
+  for (const [k, v] of Object.entries(KINDS)) { v.el.classList.toggle('poor', G.supplies < v.cost); v.el.classList.toggle('sel', G.selected === k); }
+  repairCard.classList.toggle('poor', G.supplies < CFG.repairCost || G.integrity >= CFG.integrity);
+  demolishCard.classList.toggle('sel', G.selected === 'demolish');
+  demolishCard.classList.toggle('poor', !PADS.some(p => p.kind));
+  upgradeCard.classList.toggle('sel', G.selected === 'upgrade');
+  upgradeCard.classList.toggle('poor', !PADS.some(p => p.kind && p.level < 2 && G.supplies >= KINDS[p.kind].cost));
+  flareCard.classList.toggle('sel', G.selected === 'flare');
+  flareCard.classList.toggle('poor', G.flareCharges < 1);
+  $('flareCost').textContent = G.flareCharges ? `${G.flareCharges} of ${CFG.flareMax} ready` : `next in ${Math.ceil(G.flareIn)} s`;
+}
+
+// input
+const mouse = new THREE.Vector2(), seaPoint = new THREE.Vector3(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let haveMouse = false;
+addEventListener('pointermove', e => { mouse.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); haveMouse = true; });
+function pickSea() { ray.setFromCamera(mouse, camera); return ray.ray.intersectPlane(plane, seaPoint); }
+addEventListener('pointerdown', e => {
+  Sound.start(); if (Sound.ctx?.state === 'suspended') Sound.ctx.resume();
+  if (G.state === 'title') return start();
+  if (G.state !== 'play' || G.paused) return;
+  if (e.button === 2) { G.selected = null; return; }
+  if (G.selected === 'flare') { if (pickSea()) fireFlare(seaPoint.x, seaPoint.z); G.selected = null; return; }
+  if (G.selected === 'upgrade') { if (G.hoverPad?.kind && G.hoverPad.level < 2 && upgrade(G.hoverPad)) G.selected = null; return; }
+  if (G.selected === 'demolish') { if (G.hoverPad?.kind) { demolish(G.hoverPad); G.selected = null; } return; }
+  if (G.selected && G.hoverPad && !G.hoverPad.kind) {
+    const k = G.selected; G.supplies -= KINDS[k].cost; buildOn(G.hoverPad, k); Sound.bell();
+    float(G.hoverPad, KINDS[k].name, '#f2c879'); G.selected = null;
+  }
+});
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') G.selected = null;
+  else if (e.key === 'q' || e.key === 'Q') PLAY.taz -= 90 * D2R;
+  else if (e.key === 'e' || e.key === 'E') PLAY.taz += 90 * D2R;
+  else if (e.key === ' ') { if (G.state === 'play') { G.paused = !G.paused; $('paused').classList.toggle('hide', !G.paused); } e.preventDefault(); }
+  else if (e.key === 'r' || e.key === 'R') repair();
+  else if (e.key === 'f' || e.key === 'F') { if (haveMouse && pickSea()) fireFlare(seaPoint.x, seaPoint.z); }
+  else if (e.key === 'x' || e.key === 'X') select('demolish');
+  else if (e.key === 'u' || e.key === 'U') select('upgrade');
+  else for (const [k, v] of Object.entries(KINDS)) if (e.key === v.key) select(k);
+});
+$('again').addEventListener('click', () => { location.search = '?play'; });
+
+function start() {
+  if (G.state !== 'title') return;
+  Sound.start();
+  G.state = 'play'; G.intro = 0;
+  $('title').classList.add('hide'); $('hud').classList.add('on');
+  spawnShip(46, -2.3); G.spawnIn = 3; G.firstWave = 1;
+  if (!SHOT) setTimeout(() => hint('Ships can’t see the reefs. Light their way in.', 5), 1800);
+}
+function end(won) {
+  G.state = won ? 'won' : 'lost'; G.selected = null;
+  $('endTitle').textContent = won ? 'Dawn' : 'The harbour is lost';
+  $('endText').textContent = won
+    ? `The harbour stands. ${G.saved} ship${G.saved === 1 ? '' : 's'} brought home, ${G.wrecked} lost, ${G.supplies} supplies left in the store.`
+    : `${G.saved} ship${G.saved === 1 ? '' : 's'} brought home before the tenth wreck. The storm wins this night.`;
+  setTimeout(() => $('end').classList.remove('hide'), 1500);
+}
+
+// =====================================================================
+// Camera: a slow, breathing three-quarter view (look-and-feel.md)
+// =====================================================================
+const camN = makeNoise3(5);
+// Q and E turn the view round the island in 90° steps; the wheel zooms; it eases to where it's put rather than jumping
+const PLAY = { target: new THREE.Vector3(0, 0, 5), az: 35 * D2R, el: 38 * D2R, dist: 142, taz: 35 * D2R, tdist: 142 };
+const ZOOM = [52, 175];
+addEventListener('wheel', e => { if (G.state !== 'title') PLAY.tdist = clamp(PLAY.tdist * Math.exp(e.deltaY * .0012), ...ZOOM); }, { passive: true });
+const SHOTS = {
+  beam: { pos: new THREE.Vector3(-26, 11, 38), target: new THREE.Vector3(8, 8, -6) },
+  harbour: { pos: new THREE.Vector3(26, 15, 46), target: new THREE.Vector3(0, 3, 11) },
+};
+function orbitPos(target, az, el, dist) {
+  return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(dist).add(target);
+}
+const camPos = new THREE.Vector3(), camTarget = new THREE.Vector3();
+function updateCamera(dt) {
+  const t = G.real;
+  let pos, target;
+  if (SHOT && SHOTS[SHOT]) { pos = SHOTS[SHOT].pos.clone(); target = SHOTS[SHOT].target.clone(); }
+  else {
+    const drift = SHOT === 'wide' ? 0 : 1;
+    const k = 1 - Math.exp(-dt * 4);
+    PLAY.az = lerp(PLAY.az, PLAY.taz, k); PLAY.dist = lerp(PLAY.dist, PLAY.tdist, k);
+    // closer in, the view comes down toward the sea and looks up at the tower, so the beam is seen in the rain
+    const close = smooth(142, ZOOM[0], PLAY.dist);
+    PLAY.el = lerp(38, 16, close) * D2R;
+    PLAY.target.set(0, 13 * close, 5 - 5 * close);
+    const play = orbitPos(PLAY.target, PLAY.az + Math.sin(t * .045) * 6 * D2R * drift, PLAY.el + Math.sin(t * .031) * 1.5 * D2R * drift, PLAY.dist + Math.sin(t * .07) * 3 * drift);
+    const tt = new THREE.Vector3(0, 9, -1), title = orbitPos(tt, t * .05 + 2.2, 7 * D2R + Math.sin(t * .2) * .01, 50);
+    const u = G.state === 'title' ? 0 : AUTOPLAY ? 1 : smooth(0, 3.2, G.intro);
+    pos = title.lerp(play, u); target = tt.clone().lerp(PLAY.target, u);
+  }
+  // hand-held breathing and shake
+  const sh = .05 + G.shake * 1.4;
+  pos.x += camN(t * .3, 0, 0) * sh; pos.y += camN(0, t * .3, 0) * sh; pos.z += camN(0, 0, t * .3) * sh;
+  target.x += camN(t * .25, 9, 0) * sh * .5; target.y += camN(9, t * .25, 0) * sh * .5;
+  if (G.shake > 0) { pos.x += (Math.random() - .5) * G.shake * .6; pos.y += (Math.random() - .5) * G.shake * .6; }
+  G.shake = Math.max(0, G.shake - dt * 1.6);
+  camera.position.copy(pos); camera.lookAt(target);
+}
+
+// =====================================================================
+// Post-processing
+// =====================================================================
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .8, .55, .62);
+composer.addPass(bloom);
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = (vUv - .5) * vec2(1.15, 1.);
+      c.rgb *= mix(.3, 1., (1. - smoothstep(.2, .78, length(d))));
+      c.rgb += (h(vUv * 1000. + fract(uTime) * 91.) - .5) * .01;
+      gl_FragColor = c; }`,
+});
+composer.addPass(grade);
+composer.addPass(new OutputPass());
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+});
+
+// =====================================================================
+// Main loop
+// =====================================================================
+if (DEMO) {
+  G.supplies = 30;
+  buildOn(PADS[5], 'beacon'); buildOn(PADS[3], 'buoy'); buildOn(PADS[4], 'breakwater');
+}
+function simulate(dt) {
+  G.t += dt;
+  G.windA = 2.4 + G.t * .006;
+  if (G.state === 'play') {
+    G.spawnIn -= dt;
+    if (G.spawnIn <= 0 && G.ships.length < CFG.maxShips) {
+      spawnShip();
+      if (G.firstWave && G.firstWave < 3) { G.firstWave++; G.spawnIn = 4; }
+      else G.spawnIn = lerp(CFG.spawnFirst, CFG.spawnLast, clamp(G.t / (CFG.night - 60), 0, 1));
+    }
+  }
+  updateFlares(dt);
+  for (const s of [...G.ships]) updateShip(s, dt);
+  if (G.state === 'play') {
+    if (G.integrity <= 0) end(false);
+    else if (G.t >= CFG.night) end(true);
+  }
+}
+
+function selftest() {
+  const out = {};
+  G.state = 'play';
+  for (const [name, sight] of [['lit', 1], ['dark', 0], ['sweep', null]]) {
+    G.forceSight = sight; G.ships.length = 0; G.saved = G.wrecked = 0; berthNext = 0;
+    for (let i = 0; i < 48; i++) {
+      const [a0, a1] = CFG.harbourSector, a = a1 + (i + .5) / 48 * (2 * Math.PI - (a1 - a0));
+      G.ships.length = 0; spawnShip(CFG.spawnR, a);
+      for (let t = 0; t < 120 && (G.ships[0]?.state === 'sail' || G.ships[0]?.state === 'aground'); t += 1 / 30) { G.t = t; beam.angle = wrapA(t * .6 + i); updateShip(G.ships[0], 1 / 30); }
+    }
+    out[name] = { saved: G.saved, wrecked: G.wrecked, stuck: 48 - G.saved - G.wrecked };
+  }
+  // a whole night with a greedy keeper: the beam turns toward the blind ship closest to a reef
+  for (let run = 0; run < 8; run++) {
+    const seed = run % 2, flares = run >= 4;
+    G.forceSight = null; G.ships.length = 0; G.saved = G.wrecked = 0; G.integrity = CFG.integrity; G.supplies = CFG.startSupplies; G.t = 0; G.spawnIn = 0; G.firstWave = 1; G.state = 'play';
+    G.flares.length = 0; G.flareCharges = flares ? CFG.flareStart : 0; G.flareIn = flares ? CFG.flareRecharge[0] : 1e9; for (const v of U.uFlares.value) v.set(0, 0, 0, 0);
+    const repairs = run === 2 || run === 3 || run >= 6; let fired = 0; let lostAt = null;
+    const rnd = mulberry32(seed + 1), mr = Math.random; Math.random = rnd;
+    for (let step = 0; step < CFG.night * 30; step++) {
+      let best = null, bestScore = 1e9;
+      for (const sh of G.ships) if (sh.state === 'sail') {
+        let danger = 99; for (const r of REEFS) if (!r.buoyed) danger = Math.min(danger, Math.hypot(r.x - sh.x, r.z - sh.z) - r.r);
+        const score = danger + sh.sight * 12; if (score < bestScore) { bestScore = score; best = sh; }
+      }
+      if (best) { const tA = Math.atan2(best.z - LAMP.z, best.x - LAMP.x), dA = wrapA(tA - beam.angle); beam.angle = wrapA(beam.angle + clamp(dA, -CFG.beamTurn / 30, CFG.beamTurn / 30)); }
+      // flares go to the blind ship outside the beam with an unmarked reef closest ahead
+      if (flares && G.flareCharges > 0) {
+        let tgt = null, near = 7;
+        for (const sh of G.ships) if (sh.state === 'sail' && sh.sight < .2 && !isLit(sh.x, sh.z)) {
+          const fx = Math.cos(sh.h), fz = Math.sin(sh.h);
+          for (const r of REEFS) if (!r.buoyed) { const rx = r.x - sh.x, rz = r.z - sh.z, d = Math.hypot(rx, rz) - r.r;
+            if (d < near && rx * fx + rz * fz > 0) { near = d; tgt = sh; } }
+        }
+        if (tgt && fireFlare(tgt.x + Math.cos(tgt.h) * 4, tgt.z + Math.sin(tgt.h) * 4)) fired++;
+      }
+      if (repairs && G.integrity < CFG.integrity && G.supplies >= CFG.repairCost) repair();
+      simulate(1 / 30);
+      if (G.state === 'lost') { lostAt = Math.round(G.t); break; }
+    }
+    Math.random = mr;
+    out['night' + run + (repairs ? '+repair' : '') + (flares ? '+flare' : '')] = { saved: G.saved, wrecked: G.wrecked, lostAt, ...(flares ? { fired } : {}) };
+  }
+  document.body.innerHTML = `<pre id="selftest">${JSON.stringify(out)}</pre>`;
+}
+if (SELFTEST) { selftest(); }
+else {
+  if (AUTOPLAY) { G.state = 'title'; start(); $('title').classList.add('hide'); }
+  for (const i of (Q.get('up') || '').split(',').filter(Boolean)) { const p = PADS[Number(i)]; if (p?.kind) upgradeOn(p); }
+  if (Q.has('raze')) { const p = PADS[Number(Q.get('raze'))]; if (p?.kind) demolish(p); }
+  if (Q.has('flare')) { const [b, d] = Q.get('flare').split(',').map(Number); G.flareCharges = CFG.flareMax; G.flares.length = 0;
+    fireFlare(LAMP.x + Math.cos(b * D2R) * d, LAMP.z + Math.sin(b * D2R) * d); }
+  if (Q.has('zoom')) PLAY.dist = PLAY.tdist = clamp(Number(Q.get('zoom')), ...ZOOM);
+  if (Q.has('turn')) PLAY.az = PLAY.taz = Number(Q.get('turn')) * D2R;
+  if (Q.has('skip')) for (let i = 0, n = Number(Q.get('skip')) * 30; i < n; i++) {
+    G.real += 1 / 30; U.uTime.value += 1 / 30; beam.angle = -1.75 + Math.sin(G.real * .35) * 1.3; simulate(1 / 30);
+  }
+  if (DEMO) { spawnShip(60, -1.6); spawnShip(36, -1.0); spawnShip(52, -2.6); spawnShip(30, 2.7); spawnShip(68, -.6); }
+  const timer = new THREE.Timer();
+  let lastAim = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    timer.update(now);
+    const dt = clamp(timer.getDelta(), 0, .05);
+    G.real += dt; G.intro += dt;
+    U.uTime.value += dt;
+    // weather
+    G.nextFlash -= dt;
+    if (G.nextFlash <= 0) { G.flashT = G.real; G.nextFlash = 6 + Math.random() * 10; Sound.thunder(.4 + Math.random() * 1.2); G.shake = Math.max(G.shake, .25); }
+    const ft = G.real - G.flashT;
+    G.flash = ft < 0 || ft > 1.2 ? 0 : Math.exp(-ft * 9) + .7 * Math.exp(-Math.abs(ft - .22) * 14) + .3 * Math.exp(-Math.abs(ft - .5) * 10);
+    U.uFlash.value = G.flash; bolt.intensity = G.flash * 2.6;
+    U.uDawn.value = smooth(CFG.night - 40, CFG.night + 8, G.t);
+    hemi.intensity = 1.3 + U.uDawn.value * 1.6; rim.intensity = .9 + U.uDawn.value;
+    U.uWind.value.set(Math.cos(G.windA) * .32, Math.sin(G.windA) * .32);
+    if (Sound.wind) Sound.wind.gain.value = .2 + .12 * Math.sin(G.real * .4) + .08 * Math.sin(G.real * 1.3);
+
+    // beam aim
+    const playing = G.state === 'play' && !G.paused;
+    if (FIXED_BEAM !== null) beam.target = FIXED_BEAM;
+    else if (DEMO || G.state === 'title' || !haveMouse) beam.target = (G.state === 'title' ? G.real * .45 : -1.75 + Math.sin(G.real * .35) * 1.3);
+    else if (pickSea()) { const dx = seaPoint.x - LAMP.x, dz = seaPoint.z - LAMP.z; if (Math.hypot(dx, dz) > 3) beam.target = Math.atan2(dz, dx); }
+    const dA = wrapA(beam.target - beam.angle), maxTurn = (G.state === 'title' || FIXED_BEAM !== null && G.real < .1 ? 99 : CFG.beamTurn) * dt;
+    if (!G.paused) beam.angle = wrapA(beam.angle + clamp(dA, -maxTurn, maxTurn));
+    setBeam(beam.angle);
+
+    // build hover
+    G.hoverPad = null;
+    if (G.state === 'play' && haveMouse && pickSea()) for (const p of PADS) if (Math.hypot(seaPoint.x - p.x, seaPoint.z - p.z) < 4.5) G.hoverPad = p;
+    const pulse = .5 + .5 * Math.sin(G.real * 4);
+    const razing = G.selected === 'demolish';
+    for (const p of PADS) {
+      // building lights the free pads gold; demolishing lights the built ones red
+      const lit = razing ? !!p.kind : G.selected === 'upgrade' ? p.kind && p.level < 2 : !p.kind && !!G.selected;
+      p.ring.material.color.set(razing ? 0xe0604f : 0xf2c879);
+      p.ring.material.opacity = lit ? .35 + .5 * pulse + (p === G.hoverPad ? .5 : 0) : (p.kind ? 0 : .12);
+    }
+    const hp = G.hoverPad, upPad = G.selected === 'upgrade' && hp?.kind && hp.level < 2 ? hp : null;
+    const showPad = G.selected && KINDS[G.selected] && hp && !hp.kind ? hp : upPad;
+    const flareAim = G.selected === 'flare' && haveMouse && pickSea();
+    rangeRing.visible = !!showPad || !!flareAim;
+    if (flareAim) { rangeRing.position.set(seaPoint.x, .4, seaPoint.z); rangeRing.scale.setScalar(CFG.flareRange); }
+    if (showPad) { rangeRing.position.set(showPad.x, .4, showPad.z);
+      rangeRing.scale.setScalar(upPad ? (upPad.kind === 'breakwater' ? UPGRADES.breakwater.range : KINDS[upPad.kind].range) : KINDS[G.selected].range); }
+    document.body.style.cursor = showPad || flareAim || (razing && G.hoverPad?.kind) ? 'pointer' : 'default';
+
+    if (playing || G.state === 'won' || G.state === 'lost') simulate(playing ? dt : (G.state === 'won' ? dt : 0));
+
+    // structures
+    for (const p of PADS) {
+      if (p.kind === 'beacon') { const f = .8 + .2 * Math.sin(G.real * 13 + p.i) * Math.sin(G.real * 7.3); p.fx.pl.intensity = (p.fx.base || 40) * f;
+        p.fx.fl.forEach((s, i) => { s.position.x = Math.sin(G.real * (6 + i) + i) * .08; s.material.opacity = .7 + .3 * Math.sin(G.real * (9 + i * 3)); });
+        U.uBeacons.value[p.i].w = .85 + .15 * f; }
+      if (p.kind === 'buoy') { const w = waveAt(p.x + 2.9, p.z, U.uTime.value); p.fx.buoy.position.y = -1.25 + w.h * .9; p.fx.buoy.rotation.set(w.gz * .5, 0, -w.gx * .5);
+        p.fx.lightG.material.opacity = (G.real % 2) < .6 ? 1 : .05; }
+    }
+    for (const d of [...G.debris]) {
+      d.t += dt; d.x += d.vx * dt * Math.exp(-d.t * .4); d.z += d.vz * dt * Math.exp(-d.t * .4);
+      const w = waveAt(d.x, d.z, U.uTime.value); d.m.position.set(d.x, w.h - .05 - Math.max(0, d.t - 9) * .3, d.z); d.m.rotation.set(w.gz, d.rot + d.t * .2, -w.gx);
+      if (d.t > 12) { scene.remove(d.m); G.debris.splice(G.debris.indexOf(d), 1); }
+    }
+    for (const f of [...floaters]) {
+      f.t += dt; const p = f.p.clone(); p.y += f.t * 1.2; p.project(camera);
+      f.el.style.left = (p.x * .5 + .5) * innerWidth + 'px'; f.el.style.top = (-p.y * .5 + .5) * innerHeight + 'px';
+      f.el.style.opacity = clamp(2.6 - f.t, 0, 1);
+      if (f.t > 2.6) { f.el.remove(); floaters.splice(floaters.indexOf(f), 1); }
+    }
+    if (G.state !== 'title') updateHud();
+    updateCamera(dt);
+    grade.uniforms.uTime.value = G.real;
+    composer.render();
+  }
+  frame();
+}
+</script>
+</body>
+</html>

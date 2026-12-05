@@ -8,3 +8,15 @@ dependencies. To see the game after a visual change, run
 `sh tools/screenshot.sh [name] [query]` and read the PNG it prints.
 Every decision is made in the specs and ADRs: questions that come up
 while implementing go on the spec's passage in Folio.
+
+A spec's `Status:` is one of:
+
+- `draft`: still being written or reviewed.
+- `accepted`: agreed, but the code does not fully match it yet.
+- `implemented`: the code matches the spec as it reads now.
+
+A spec with unanswered questions or decisions stays `draft`.
+
+The status describes the spec as it stands. Changing an implemented
+spec sets it back to `draft` while the change is worked out, then
+`accepted`, then `implemented` once the code catches up.
