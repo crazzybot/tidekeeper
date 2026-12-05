@@ -1,6 +1,6 @@
 # ADR 0004: Ships steer with sight and steering forces
 
-Status: proposed
+Status: accepted
 
 ## Context
 

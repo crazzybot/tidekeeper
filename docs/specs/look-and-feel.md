@@ -1,6 +1,6 @@
 # Spec: Look and feel
 
-Status: draft
+Status: implemented
 
 How Tidekeeper looks and sounds. The rules are in
 [gameplay.md](gameplay.md); how the beam and rain are drawn is in

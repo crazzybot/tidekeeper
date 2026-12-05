@@ -1,6 +1,6 @@
 # ADR 0001: One HTML file, Three.js from a CDN
 
-Status: proposed
+Status: accepted
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ADR 0002: Every asset is generated in code
 
-Status: proposed
+Status: accepted
 
 ## Context
 

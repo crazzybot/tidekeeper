@@ -1,6 +1,6 @@
 # ADR 0003: The beam, rain and sea light are drawn in shaders
 
-Status: proposed
+Status: accepted
 
 ## Context
 

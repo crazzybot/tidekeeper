@@ -1,6 +1,6 @@
 # Spec: Gameplay
 
-Status: draft
+Status: implemented
 
 What the player does in Tidekeeper, and the rules the game runs on. The
 look is in [look-and-feel.md](look-and-feel.md); how ships steer is in
