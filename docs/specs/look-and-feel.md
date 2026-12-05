@@ -29,15 +29,22 @@ colours, deep shadows, one strong light source.
   camera rises and pulls back into the play view over 3 seconds.
 - A wreck shakes the camera briefly; thunder shakes it less.
 - The player can turn the view round the island in **90° steps**, with Q
-  and E, so the island can be seen from all four sides. There's no drag,
-  tilt or zoom: the height, angle and distance stay as composed, and every
-  view still shows the whole reef field. The camera eases round over about
-  a second rather than jumping, and the drift goes on on top. Aiming isn't
-  affected: the beam follows the point on the sea under the cursor from
-  any side. (Free orbit, tilt and zoom were built for one round of review,
-  then set aside for these steps.)
+  and E, so the island can be seen from all four sides. There's no drag
+  or free tilt. The camera eases round over about a second rather than
+  jumping, and the drift goes on on top. Aiming isn't affected: the beam
+  follows the point on the sea under the cursor from any side. (Free
+  orbit, tilt and zoom were built for one round of review, then set aside
+  for these steps.)
+- The **mouse wheel zooms** between 52 and 175 units from the island (the
+  starting view is 142, and shows the whole reef field). Zooming in also
+  brings the view down, from 38° to 16° above the sea, and raises it to
+  look at the tower's upper half, so the closest view sees the lamp and
+  the beam crossing the rain against the sky, like the `beam` shot. This
+  is the reason to allow it: that is where the beam in the rain looks
+  best. Close in, much of the reef field is out of view, which is the
+  player's trade. The camera eases to the distance it's given.
 - For screenshots, `?turn=<degrees>` sets the view's bearing directly
-  (35 is the starting view).
+  (35 is the starting view), and `?zoom=<distance>` its distance.
 
 ## The sea
 
@@ -97,9 +104,17 @@ colours, deep shadows, one strong light source.
 - An upgraded structure gets a gold ring round its pad, and shows its new
   effect: the watchfire has a wider crown and a taller, brighter fire; the
   bell buoy carries a bronze bell on a frame; the lifeboat station has a
-  red-and-white lifeboat on its platform and a red flag. Six cards now
-  share the build bar (build ×3, upgrade, repair, demolish), so cards are
-  narrower and their lines shorter.
+  red-and-white lifeboat on its platform and a red flag. Seven cards now
+  share the build bar (flare, build ×3, upgrade, repair, demolish), so
+  cards are narrower and their lines shorter. The Flare card comes first,
+  and shows its charges ("2 of 3 ready") or, with none left, the time to
+  the next one.
+- A flare is a cold white star that bursts high over the sea and sinks
+  slowly, flickering, with a pale halo, lighting a round white pool on
+  the water and catching the foam. It's the one cold light the keeper
+  makes, so it can't be mistaken for a beacon's warm fire, and dimmer
+  than the beam's wedge, which stays the main image. While the Flare
+  card is picked, the range ring follows the cursor on the sea.
 - Pads are flat stone platforms with a faint ring, which glows when a
   structure is picked to build.
 

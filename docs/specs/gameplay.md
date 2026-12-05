@@ -46,6 +46,45 @@ ships. A wreck damages the harbour. Keep the harbour standing until dawn.
   ships; with 4 seconds it saves about half. Aiming is still worth
   doing, but it isn't frantic.
 
+## Flares
+
+Late in the night ships come every 4 seconds, from every side, and one
+beam turning at 110° a second can't reach them all. Structures help only
+where they're built. Flares are the answer for the ship the beam can't
+reach *right now*, wherever it is.
+
+- **F** fires a flare at the point on the sea under the cursor (or a
+  click on the Flare card, then a click on the sea). It bursts high over
+  that point and falls slowly, lighting the sea within **14 units** for
+  **8 seconds**. Ships inside are lit, exactly as in the beam, so they
+  also keep their sight for 4 seconds after it burns out.
+- A flare reaches at most **72 units** from the lighthouse; aimed
+  further, it bursts at 72 on the same bearing.
+- Flares are **free**, rationed by charges instead: the keeper holds at
+  most **3**, starts the night with **1**, and gets one back every
+  **15 seconds** at first, **down to every 8 seconds** in the last
+  minute. The recharge follows the spawn rate (9 s down to 4 s), so
+  flares keep pace with the storm rather than being one more cost in
+  supplies, which go to repairs and building. Holding three lets a keeper
+  save them for a busy moment.
+- At most three flares burn at once (one per charge).
+- Why a flare and not something else: a flare keeps the beam the one
+  thing the player aims, adds no second control to steer, and uses the
+  rule that's already there (light lets a ship see). A second beam, or
+  blind ships slowing down by themselves, would make the beam matter
+  less, not help where it isn't.
+- Tuning, with `?selftest` (a greedy keeper fires each flare at the blind
+  ship outside the light with an unmarked reef closest ahead): an
+  11-unit, 6-second flare recharging every 20 s took wrecks on the
+  repairing nights only from 9 and 15 to 8 and 7. At 14 units and
+  8 seconds, recharging from 20 s down to 8 s, the repairing nights
+  wrecked 5 and 7 (saving 36 and 35 ships against 31 and 30), and the
+  nights without repairs were lost at 4:53 and 2:38 instead of 3:16 and
+  2:23. Recharging from **15 s** instead, the keeper fires 26 flares a
+  night rather than 23; the repairing nights wreck **6 and 7** (saving
+  31 and 38), and the nights without repairs last to **4:46 and 3:44**:
+  the early flares now help the night that used to be lost early.
+
 ## Ships
 
 - The sea has **22 reefs**, some with a smaller rock beside them, placed
@@ -138,6 +177,8 @@ a second structure, not just a bigger one:
   breakwater. The pads you can build on light up, and the pad under the
   cursor shows the structure's range. **Click** a pad to build there.
   **Esc** or a right click cancels.
+- **F** fires a flare at the cursor, at once, without picking anything
+  first: late in the night there's no time for two clicks.
 - **R** repairs the harbour.
 - **U**, or the Upgrade card, picks upgrading: the structures not yet
   upgraded light up, the one under the cursor shows the range of its new
@@ -145,6 +186,8 @@ a second structure, not just a bigger one:
 - **X**, or the Demolish card, picks demolishing: the built pads light up
   red, and a **click** on one takes its structure down. **Esc** or a
   right click cancels.
+- **Q / E** turn the view round the island in 90° steps, and the **mouse
+  wheel** zooms (see look-and-feel.md, Camera).
 - **Space** pauses.
 - The title screen starts the game on a click, which also starts the
   sound (browsers only play audio after a gesture).
@@ -163,7 +206,10 @@ For screenshots and testing, the game reads its URL query:
 - `?raze=<pad>` demolishes the structure on a pad at the start (with
   `?demo`, pads 3, 4 and 5 are built).
 - `?up=<pad>,<pad>…` upgrades the structures on those pads at the start.
+- `?flare=<bearing>,<distance>` fires a flare at the start, at that
+  bearing (degrees, as for `?beam`) and distance from the lighthouse.
 - `?selftest` renders nothing and prints the navigation test: ships that
-  are always lit, always dark, or under a turning beam, and four whole
-  nights with a greedy keeper aiming the beam. The balance numbers in
-  this spec come from it.
+  are always lit, always dark, or under a turning beam, and eight whole
+  nights with a greedy keeper aiming the beam (two seeds each: plain,
+  with repairs, with flares, with repairs and flares). The balance
+  numbers in this spec come from it.

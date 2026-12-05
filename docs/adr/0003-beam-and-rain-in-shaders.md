@@ -31,8 +31,10 @@ position, beam direction, half-angle, range):
    the beam visible *in the rain*.
 3. **The sea**: the sea's own shader computes the beam's light on the
    water analytically (the same cone test, in the horizontal plane), plus
-   warm pools for beacons, so the lit wedge matches the gameplay wedge
-   exactly.
+   warm pools for beacons and cold ones for flares, so the lit wedge
+   matches the gameplay wedge exactly. Flares also have one point light
+   per slot (three), made at load: adding lights mid-game would make
+   Three.js recompile every material, a visible hitch.
 4. **Rocks and ships**: one `SpotLight` aimed along the beam, with
    shadows, lights the meshes with standard materials.
 
