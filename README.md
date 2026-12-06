@@ -13,7 +13,8 @@ damages the harbour. Keep the harbour standing until dawn.
 
 ## Play
 
-Open `game/index.html` in a browser. There's nothing to install or build:
+Play it at <https://crazzybot.github.io/tidekeeper/>, or open
+`game/index.html` in a browser. There's nothing to install or build:
 Three.js loads from a CDN.
 
 | Input | Action |
@@ -59,7 +60,7 @@ The process is shown in this video: <https://youtu.be/xQj0-o_Pwek>.
   rocks, beam, weather, interface and sound.
 - [docs/adr/](docs/adr/): the architecture decisions: one HTML file with
   Three.js, every asset generated in code, the beam and rain in shaders,
-  and how ships steer.
+  how ships steer, and publishing on GitHub Pages.
 
 [CLAUDE.md](CLAUDE.md) holds the working rules the agent follows,
 including the spec lifecycle (`draft`, `accepted`, `implemented`).
