@@ -191,6 +191,11 @@ a second structure, not just a bigger one:
 - **Space** pauses.
 - The title screen starts the game on a click, which also starts the
   sound (browsers only play audio after a gesture).
+- On a phone or tablet, fingers do all of this: touch the sea to aim,
+  double-tap the sea for a flare, tap a card and then press and lift on
+  a pad to build, pinch to zoom,
+  twist to turn, and a pause button stands in for Space. See
+  [touch.md](touch.md).
 
 ## Debug parameters
 
@@ -208,6 +213,8 @@ For screenshots and testing, the game reads its URL query:
 - `?up=<pad>,<pad>…` upgrades the structures on those pads at the start.
 - `?flare=<bearing>,<distance>` fires a flare at the start, at that
   bearing (degrees, as for `?beam`) and distance from the lighthouse.
+- `?touch` uses the touch layout on any device (touch.md).
+- `?debug` puts the game's state on `window.TK`, for test scripts.
 - `?selftest` renders nothing and prints the navigation test: ships that
   are always lit, always dark, or under a turning beam, and eight whole
   nights with a greedy keeper aiming the beam (two seeds each: plain,
