@@ -1,6 +1,6 @@
 # Spec: Phones and touch
 
-Status: draft
+Status: implemented
 
 How Tidekeeper plays on a phone held sideways: a small landscape screen,
 fingers instead of a mouse, and no keyboard. The rules of the game don't
