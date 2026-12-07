@@ -43,6 +43,8 @@ colours, deep shadows, one strong light source.
   is the reason to allow it: that is where the beam in the rain looks
   best. Close in, much of the reef field is out of view, which is the
   player's trade. The camera eases to the distance it's given.
+- On touch, a pinch zooms and a two-finger twist turns the view by the
+  same 90° steps ([touch.md](touch.md)).
 - For screenshots, `?turn=<degrees>` sets the view's bearing directly
   (35 is the starting view), and `?zoom=<distance>` its distance.
 
@@ -132,6 +134,9 @@ colours, deep shadows, one strong light source.
   ("+2 supplies", "Wrecked").
 - The title screen: the game's name in wide-spaced capitals over the
   storm, one line of premise, and "click to light the lamp".
+- On a small screen (a phone held sideways) the corners shrink, the cards
+  share the width and drop their descriptions, and the help is hidden;
+  see [touch.md](touch.md), The small-screen layout.
 
 ## Sound
 
